@@ -14,6 +14,7 @@ workflows:
           xcodegen generate
       - name: Build unsigned iOS app
         script: |
+          set -o pipefail
           xcodebuild \
             -project AirTransfer.xcodeproj \
             -scheme AirTransfer \
@@ -25,7 +26,11 @@ workflows:
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGNING_ALLOWED=NO \
             ONLY_ACTIVE_ARCH=NO \
-            clean build
+            clean build 2>&1 | tee build.log || {
+              echo "=== EXTRACTED ERRORS ==="
+              grep -E "error:|fatal error:|BUILD FAILED" build.log | tail -n 40
+              exit 65
+            }
       - name: Package IPA for Sideloadly / AltStore
         script: |
           mkdir -p build/Payload
