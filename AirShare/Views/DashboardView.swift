@@ -12,6 +12,7 @@ struct DashboardView: View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 16) {
+                    brandHeaderCard
                     statusCard
                     connectionCard
                     securityBadges
@@ -19,8 +20,20 @@ struct DashboardView: View {
                 }
                 .padding()
             }
-            .navigationTitle("AirTransfer")
+            .navigationBarTitleDisplayMode(.inline)
             .toolbar {
+                ToolbarItem(placement: .principal) {
+                    HStack(spacing: 8) {
+                        Image("RocketLogo")
+                            .resizable()
+                            .renderingMode(.template)
+                            .foregroundStyle(.white)
+                            .scaledToFit()
+                            .frame(width: 22, height: 22)
+                        Text("AirTransfer")
+                            .font(.headline.bold())
+                    }
+                }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button {
                         appState.refreshNetworkInfo()
@@ -32,14 +45,55 @@ struct DashboardView: View {
         }
     }
 
+    private var brandHeaderCard: some View {
+        HStack(spacing: 14) {
+            ZStack {
+                RoundedRectangle(cornerRadius: 14)
+                    .fill(
+                        LinearGradient(
+                            colors: [Color.accentColor, Color.teal],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        )
+                    )
+                    .frame(width: 52, height: 52)
+                Image("RocketLogo")
+                    .resizable()
+                    .renderingMode(.template)
+                    .foregroundStyle(.white)
+                    .scaledToFit()
+                    .frame(width: 30, height: 30)
+            }
+
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(spacing: 8) {
+                    Text("AirTransfer")
+                        .font(.title3.bold())
+                    Text("v\(appState.appVersion)")
+                        .font(.caption2.bold())
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 3)
+                        .background(Color.accentColor.opacity(0.18), in: Capsule())
+                        .foregroundStyle(Color.accentColor)
+                }
+                Text("Local Wi-Fi High-Speed Bridge")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            Spacer()
+        }
+        .padding()
+        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 16))
+    }
+
     private var statusCard: some View {
         HStack(spacing: 14) {
             ZStack {
                 Circle()
                     .fill(appState.isServerRunning ? Color.green.opacity(0.18) : Color.gray.opacity(0.18))
-                    .frame(width: 52, height: 52)
+                    .frame(width: 48, height: 48)
                 Image(systemName: appState.isServerRunning ? "antenna.radiowaves.left.and.right" : "wifi.slash")
-                    .font(.title2)
+                    .font(.title3)
                     .foregroundStyle(appState.isServerRunning ? .green : .secondary)
             }
 
@@ -81,7 +135,7 @@ struct DashboardView: View {
                     .interpolation(.none)
                     .resizable()
                     .scaledToFit()
-                    .frame(width: 150, height: 150)
+                    .frame(width: 145, height: 145)
                     .padding(10)
                     .background(Color.white, in: RoundedRectangle(cornerRadius: 12))
             }
@@ -106,19 +160,19 @@ struct DashboardView: View {
     private var securityBadges: some View {
         HStack(spacing: 8) {
             badge(text: "Port \(appState.effectivePort)", icon: "network", active: true)
-            badge(text: appState.requirePassword ? "Password ON" : "No Password",
+            badge(text: appState.requirePassword ? "Pass ON" : "No Pass",
                   icon: appState.requirePassword ? "lock.fill" : "lock.open",
                   active: appState.requirePassword)
-            badge(text: appState.useCryptoToken ? "Token ON" : "No Token",
-                  icon: "key.fill",
-                  active: appState.useCryptoToken)
+            badge(text: appState.keepRunningInBackground ? "BG ON" : "BG OFF",
+                  icon: "bolt.fill",
+                  active: appState.keepRunningInBackground)
         }
     }
 
     private func badge(text: String, icon: String, active: Bool) -> some View {
         Label(text, systemImage: icon)
             .font(.caption2.weight(.semibold))
-            .padding(.horizontal, 10)
+            .padding(.horizontal, 8)
             .padding(.vertical, 6)
             .frame(maxWidth: .infinity)
             .background(active ? Color.accentColor.opacity(0.15) : Color.secondary.opacity(0.12),

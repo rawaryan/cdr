@@ -2,7 +2,6 @@ import SwiftUI
 import PhotosUI
 import UniformTypeIdentifiers
 
-/// Streams picked photos/videos directly via file URL instead of loading huge Data buffers into RAM.
 struct PickedMediaFile: Transferable {
     let url: URL
     let filename: String
@@ -31,7 +30,17 @@ struct FilesView: View {
     var body: some View {
         NavigationStack {
             List {
-                if isImporting {
+                if let cleanProg = appState.cleanProgress {
+                    Section {
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text("Cleaning shared files... \(Int(cleanProg * 100))%")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(.red)
+                            ProgressView(value: cleanProg)
+                                .tint(.red)
+                        }
+                    }
+                } else if isImporting {
                     Section {
                         HStack(spacing: 10) {
                             ProgressView()
@@ -55,7 +64,7 @@ struct FilesView: View {
                             .foregroundStyle(.secondary)
                         Text("No Shared Files")
                             .font(.headline)
-                        Text("Add files from iPhone or upload them from your PC browser.")
+                        Text("Add files here, drop them in iOS Files → AirTransfer, or upload from your PC.")
                             .font(.caption)
                             .foregroundStyle(.secondary)
                             .multilineTextAlignment(.center)
@@ -99,11 +108,15 @@ struct FilesView: View {
                     } header: {
                         Text("Shared Folder (\(appState.files.count))")
                     } footer: {
-                        Text("Files here are copies stored in On My iPhone → AirTransfer. Deleting or cleaning them frees app storage without touching your original Photos Library.")
+                        Text("Files here are stored in On My iPhone → AirTransfer. Deleting or cleaning them frees app storage without touching your original Photos Library.")
                     }
                 }
             }
             .navigationTitle("Files")
+            .onAppear {
+                appState.syncIncomingShareExtensionFiles()
+                appState.refreshFiles()
+            }
             .toolbar {
                 ToolbarItemGroup(placement: .topBarLeading) {
                     Button {
@@ -138,9 +151,7 @@ struct FilesView: View {
                 titleVisibility: .visible
             ) {
                 Button("Clean All Shared Files", role: .destructive) {
-                    FileStorageManager.shared.deleteAllFiles()
-                    appState.notifyFilesChanged()
-                    showBanner("Cleaned all shared files")
+                    appState.cleanAllFilesWithProgress()
                 }
                 Button("Cancel", role: .cancel) {}
             } message: {
@@ -153,10 +164,11 @@ struct FilesView: View {
             ) { result in
                 if case .success(let urls) = result {
                     isImporting = true
+                    let folder = appState.defaultSaveFolder
                     Task.detached(priority: .userInitiated) {
                         var count = 0
                         for url in urls {
-                            if (try? FileStorageManager.shared.importFile(from: url)) != nil {
+                            if (try? FileStorageManager.shared.importFile(from: url, subfolder: folder)) != nil {
                                 count += 1
                             }
                         }
@@ -173,6 +185,7 @@ struct FilesView: View {
             .onChange(of: selectedPhotoItems) { items in
                 guard !items.isEmpty else { return }
                 isImporting = true
+                let folder = appState.defaultSaveFolder
                 Task.detached(priority: .userInitiated) {
                     var imported = 0
                     await withTaskGroup(of: Bool.self) { group in
@@ -184,7 +197,8 @@ struct FilesView: View {
                                     do {
                                         try FileStorageManager.shared.moveTempFile(
                                             from: picked.url,
-                                            named: exactName
+                                            named: exactName,
+                                            subfolder: folder
                                         )
                                         return true
                                     } catch {

@@ -35,6 +35,8 @@
 	<array>
 		<string>_http._tcp</string>
 	</array>
+	<key>NSContactsUsageDescription</key>
+	<string>AirTransfer lets you view, add, and edit your iPhone Contacts from your PC browser over local Wi-Fi.</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>AirTransfer uses your local Wi-Fi network to host a private web dashboard so you can transfer files, photos, and text with your PC.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
@@ -47,7 +49,9 @@
 		<false/>
 	</dict>
 	<key>UIBackgroundModes</key>
-	<array/>
+	<array>
+		<string>audio</string>
+	</array>
 	<key>UIFileSharingEnabled</key>
 	<true/>
 	<key>UILaunchScreen</key>

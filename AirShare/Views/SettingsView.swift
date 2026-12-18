@@ -28,6 +28,7 @@ struct SettingsView: View {
 
                     if appState.isServerRunning {
                         Button {
+                            dismissKeyboard()
                             appState.restartServerIfNeeded()
                             showNotice("Server restarted on port \(appState.effectivePort)")
                         } label: {
@@ -41,20 +42,34 @@ struct SettingsView: View {
                 }
 
                 Section {
+                    TextField("Subfolder (e.g. Downloads)", text: $appState.defaultSaveFolder)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                        .submitLabel(.done)
+                } header: {
+                    Text("Default Save Folder")
+                } footer: {
+                    Text("Leave blank to save directly in On My iPhone → AirTransfer, or enter a subfolder name.")
+                }
+
+                Section {
                     Toggle("Require Username & Password", isOn: $appState.requirePassword)
 
                     if appState.requirePassword {
                         TextField("Username", text: $appState.authUsername)
                             .textInputAutocapitalization(.never)
                             .autocorrectionDisabled()
+                            .submitLabel(.done)
 
                         HStack {
                             if showPassword {
                                 TextField("Password", text: $appState.authPassword)
                                     .textInputAutocapitalization(.never)
                                     .autocorrectionDisabled()
+                                    .submitLabel(.done)
                             } else {
                                 SecureField("Password", text: $appState.authPassword)
+                                    .submitLabel(.done)
                             }
                             Button {
                                 showPassword.toggle()
@@ -108,8 +123,22 @@ struct SettingsView: View {
                          : "Visitors with the secret token link can open the dashboard without entering a password.")
                 }
 
-                Section("Display") {
+                Section {
+                    Toggle("Keep Running in Background", isOn: $appState.keepRunningInBackground)
                     Toggle("Keep Screen Awake", isOn: $appState.keepScreenAwake)
+                } header: {
+                    Text("Background & Display")
+                } footer: {
+                    Text("Keep Running in Background lets AirTransfer stay active even when you switch to another app or lock your iPhone.")
+                }
+
+                Section("About") {
+                    HStack {
+                        Text("App Version")
+                        Spacer()
+                        Text("AirTransfer v\(appState.appVersion)")
+                            .foregroundStyle(.secondary)
+                    }
                 }
 
                 if let banner = savedBanner {
@@ -120,11 +149,24 @@ struct SettingsView: View {
                     }
                 }
             }
+            .scrollDismissesKeyboard(.interactively)
             .navigationTitle("Settings")
+            .toolbar {
+                ToolbarItemGroup(placement: .keyboard) {
+                    Spacer()
+                    Button("Done") {
+                        dismissKeyboard()
+                    }
+                }
+            }
             .onAppear {
                 portText = String(appState.effectivePort)
             }
         }
+    }
+
+    private func dismissKeyboard() {
+        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
     }
 
     private func showNotice(_ msg: String) {

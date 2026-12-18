@@ -3,6 +3,7 @@ import SwiftUI
 struct DropView: View {
     @EnvironmentObject var appState: AppState
     @State private var draftText: String = ""
+    @FocusState private var isInputFocused: Bool
 
     var body: some View {
         NavigationStack {
@@ -11,12 +12,14 @@ struct DropView: View {
                     TextField("Send text or link to PC...", text: $draftText, axis: .vertical)
                         .textFieldStyle(.roundedBorder)
                         .lineLimit(1...4)
+                        .focused($isInputFocused)
 
                     Button("Send") {
                         let trimmed = draftText.trimmingCharacters(in: .whitespacesAndNewlines)
                         guard !trimmed.isEmpty else { return }
                         appState.addDrop(text: trimmed, sender: UIDevice.current.name)
                         draftText = ""
+                        isInputFocused = false
                     }
                     .buttonStyle(.borderedProminent)
                 }
@@ -59,9 +62,16 @@ struct DropView: View {
                         }
                     }
                 }
+                .scrollDismissesKeyboard(.interactively)
             }
             .navigationTitle("Clipboard & Drop")
             .toolbar {
+                ToolbarItemGroup(placement: .keyboard) {
+                    Spacer()
+                    Button("Done") {
+                        isInputFocused = false
+                    }
+                }
                 if !appState.drops.isEmpty {
                     ToolbarItem(placement: .topBarTrailing) {
                         Button("Clear", role: .destructive) {

@@ -395,8 +395,16 @@ final class LocalHTTPServer {
         connection: NWConnection
     ) {
         try? handle.close()
+        var subfolder = ""
+        if Thread.isMainThread {
+            subfolder = appState?.defaultSaveFolder ?? ""
+        } else {
+            DispatchQueue.main.sync {
+                subfolder = self.appState?.defaultSaveFolder ?? ""
+            }
+        }
         do {
-            try FileStorageManager.shared.moveTempFile(from: tempURL, named: safeName)
+            try FileStorageManager.shared.moveTempFile(from: tempURL, named: safeName, subfolder: subfolder)
             DispatchQueue.main.async {
                 self.appState?.transferCount += 1
                 self.appState?.lastActivityText = "Uploaded \(safeName)"
@@ -484,6 +492,14 @@ final class LocalHTTPServer {
                 self.sseClients.append(connection)
             }
 
+        case ("GET", "/api/logo"):
+            if let url = Bundle.main.url(forResource: "rocket", withExtension: "png"),
+               let data = try? Data(contentsOf: url) {
+                sendResponse(connection: connection, status: "200 OK", contentType: "image/png", extraHeaders: extraHeaders, body: data)
+            } else {
+                sendResponse(connection: connection, status: "404 Not Found", contentType: "text/plain", body: Data("Logo not found".utf8))
+            }
+
         case ("GET", "/api/info"):
             DispatchQueue.main.async {
                 UIDevice.current.isBatteryMonitoringEnabled = true
@@ -493,6 +509,8 @@ final class LocalHTTPServer {
                 let info: [String: Any] = [
                     "deviceName": UIDevice.current.name,
                     "systemVersion": UIDevice.current.systemVersion,
+                    "appVersion": self.appState?.appVersion ?? "1.2.0",
+                    "defaultSaveFolder": self.appState?.defaultSaveFolder ?? "",
                     "batteryPercent": batteryPct,
                     "freeStorage": NetworkHelpers.formatBytes(storage.freeBytes),
                     "totalStorage": NetworkHelpers.formatBytes(storage.totalBytes),
@@ -635,6 +653,68 @@ final class LocalHTTPServer {
                     self.appState?.lastActivityText = "Drop received"
                 }
                 self.sendJSON(connection: connection, object: ["ok": true], extraHeaders: extraHeaders)
+            }
+
+        case ("GET", "/api/contacts"):
+            let q = query["q"]
+            ContactsManager.shared.fetchContacts(query: q) { result in
+                switch result {
+                case .success(let list):
+                    let data = (try? JSONEncoder().encode(list)) ?? Data("[]".utf8)
+                    self.sendResponse(connection: connection, status: "200 OK", contentType: "application/json; charset=utf-8", extraHeaders: extraHeaders, body: data)
+                case .failure(let err):
+                    self.sendJSON(connection: connection, object: ["error": err.localizedDescription], extraHeaders: extraHeaders)
+                }
+            }
+
+        case ("POST", "/api/contacts"):
+            let json = (try? JSONSerialization.jsonObject(with: body)) as? [String: Any] ?? [:]
+            let given = json["givenName"] as? String ?? ""
+            let family = json["familyName"] as? String ?? ""
+            let phone = json["phone"] as? String ?? ""
+            let email = json["email"] as? String ?? ""
+            let org = json["organization"] as? String ?? ""
+            ContactsManager.shared.addContact(givenName: given, familyName: family, phone: phone, email: email, organization: org) { result in
+                switch result {
+                case .success:
+                    self.sendJSON(connection: connection, object: ["ok": true], extraHeaders: extraHeaders)
+                case .failure(let err):
+                    self.sendJSON(connection: connection, object: ["error": err.localizedDescription], extraHeaders: extraHeaders)
+                }
+            }
+
+        case ("PUT", "/api/contacts"):
+            let json = (try? JSONSerialization.jsonObject(with: body)) as? [String: Any] ?? [:]
+            guard let id = json["id"] as? String, !id.isEmpty else {
+                sendJSON(connection: connection, object: ["error": "Missing contact id"], extraHeaders: extraHeaders)
+                return
+            }
+            let given = json["givenName"] as? String ?? ""
+            let family = json["familyName"] as? String ?? ""
+            let phone = json["phone"] as? String ?? ""
+            let email = json["email"] as? String ?? ""
+            let org = json["organization"] as? String ?? ""
+            ContactsManager.shared.updateContact(id: id, givenName: given, familyName: family, phone: phone, email: email, organization: org) { result in
+                switch result {
+                case .success:
+                    self.sendJSON(connection: connection, object: ["ok": true], extraHeaders: extraHeaders)
+                case .failure(let err):
+                    self.sendJSON(connection: connection, object: ["error": err.localizedDescription], extraHeaders: extraHeaders)
+                }
+            }
+
+        case ("DELETE", "/api/contacts"):
+            guard let id = query["id"] else {
+                sendJSON(connection: connection, object: ["error": "Missing contact id"], extraHeaders: extraHeaders)
+                return
+            }
+            ContactsManager.shared.deleteContact(id: id) { result in
+                switch result {
+                case .success:
+                    self.sendJSON(connection: connection, object: ["ok": true], extraHeaders: extraHeaders)
+                case .failure(let err):
+                    self.sendJSON(connection: connection, object: ["error": err.localizedDescription], extraHeaders: extraHeaders)
+                }
             }
 
         default:

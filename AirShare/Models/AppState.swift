@@ -28,6 +28,7 @@ final class AppState: ObservableObject {
     @Published var transferCount: Int = 0
     @Published var lastActivityText: String = "Server is off"
     @Published var lastClipboardSync: String = ""
+    @Published var cleanProgress: Double? = nil
 
     // Persisted Settings
     @AppStorage("serverPort") var port: Int = 8080
@@ -37,6 +38,18 @@ final class AppState: ObservableObject {
     @AppStorage("useCryptoToken") var useCryptoToken: Bool = false
     @AppStorage("cryptoToken") var cryptoToken: String = ""
     @AppStorage("tokenRequiresAuth") var tokenRequiresAuth: Bool = false
+    @AppStorage("defaultSaveFolder") var defaultSaveFolder: String = ""
+    @AppStorage("keepRunningInBackground") var keepRunningInBackground: Bool = true {
+        didSet {
+            if isServerRunning {
+                if keepRunningInBackground {
+                    BackgroundKeepAliveManager.shared.start()
+                } else {
+                    BackgroundKeepAliveManager.shared.stop()
+                }
+            }
+        }
+    }
     @AppStorage("keepScreenAwake") var keepScreenAwake: Bool = true {
         didSet {
             UIApplication.shared.isIdleTimerDisabled = keepScreenAwake
@@ -45,6 +58,10 @@ final class AppState: ObservableObject {
 
     private var server: LocalHTTPServer?
     private let timeFormatter: DateFormatter
+
+    var appVersion: String {
+        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.2.0"
+    }
 
     var effectivePort: UInt16 {
         let clamped = min(max(port, 1024), 65535)
@@ -80,8 +97,22 @@ final class AppState: ObservableObject {
             cryptoToken = Self.generateCryptoToken()
         }
         UIApplication.shared.isIdleTimerDisabled = keepScreenAwake
+        FileStorageManager.shared.onDirectoryChange = { [weak self] in
+            self?.refreshFiles(notifyClients: true)
+        }
+        syncIncomingShareExtensionFiles()
         refreshNetworkInfo()
         refreshFiles()
+    }
+
+    func syncIncomingShareExtensionFiles() {
+        let folder = defaultSaveFolder
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            let moved = FileStorageManager.shared.importFromAppGroupIfNeeded(subfolder: folder)
+            if moved > 0 {
+                self?.refreshFiles(notifyClients: true)
+            }
+        }
     }
 
     static func generateCryptoToken(byteCount: Int = 16) -> String {
@@ -118,6 +149,22 @@ final class AppState: ObservableObject {
         refreshFiles(notifyClients: true)
     }
 
+    func cleanAllFilesWithProgress() {
+        cleanProgress = 0.05
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            FileStorageManager.shared.deleteAllFiles { progress in
+                DispatchQueue.main.async {
+                    self?.cleanProgress = progress
+                }
+            }
+            DispatchQueue.main.async {
+                self?.cleanProgress = nil
+                self?.lastActivityText = "Cleaned all shared files"
+                self?.notifyFilesChanged()
+            }
+        }
+    }
+
     func startServer() {
         refreshNetworkInfo()
         let srv = LocalHTTPServer(port: effectivePort, appState: self)
@@ -125,6 +172,9 @@ final class AppState: ObservableObject {
             try srv.start()
             self.server = srv
             self.lastActivityText = "Listening on port \(effectivePort)"
+            if keepRunningInBackground {
+                BackgroundKeepAliveManager.shared.start()
+            }
         } catch {
             self.serverError = error.localizedDescription
             self.isServerRunning = false
@@ -136,6 +186,7 @@ final class AppState: ObservableObject {
         server = nil
         isServerRunning = false
         lastActivityText = "Server stopped"
+        BackgroundKeepAliveManager.shared.stop()
     }
 
     func restartServerIfNeeded() {

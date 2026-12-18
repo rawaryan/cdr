@@ -8,8 +8,8 @@ options:
 
 settings:
   base:
-    MARKETING_VERSION: "1.1.0"
-    CURRENT_PROJECT_VERSION: "2"
+    MARKETING_VERSION: "1.2.0"
+    CURRENT_PROJECT_VERSION: "3"
     SWIFT_VERSION: "5.9"
     TARGETED_DEVICE_FAMILY: "1,2"
     IPHONEOS_DEPLOYMENT_TARGET: "16.0"
@@ -24,12 +24,36 @@ targets:
       - path: AirShare
         excludes:
           - "**/.DS_Store"
+          - "Resources/**"
+    resources:
+      - path: AirShare/Resources/rocket.png
+    dependencies:
+      - target: AirTransferShareExtension
+        embed: true
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.airtransfer.local.AirTransfer
         INFOPLIST_FILE: AirShare/Info.plist
+        CODE_SIGN_ENTITLEMENTS: AirShare/AirTransfer.entitlements
         PRODUCT_NAME: AirTransfer
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
         CODE_SIGN_STYLE: Automatic
         SUPPORTS_MACCATALYST: NO
+
+  AirTransferShareExtension:
+    type: app-extension
+    platform: iOS
+    deploymentTarget: "16.0"
+    sources:
+      - path: AirTransferShareExtension
+        excludes:
+          - "**/.DS_Store"
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.airtransfer.local.AirTransfer.ShareExtension
+        INFOPLIST_FILE: AirTransferShareExtension/Info.plist
+        CODE_SIGN_ENTITLEMENTS: AirTransferShareExtension/AirTransferShareExtension.entitlements
+        PRODUCT_NAME: AirTransferShareExtension
+        CODE_SIGN_STYLE: Automatic
+        APPLICATION_EXTENSION_API_ONLY: YES
