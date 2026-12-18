@@ -1,6 +1,9 @@
 import SwiftUI
 import PhotosUI
 import UniformTypeIdentifiers
+import QuickLook
+import AVFoundation
+import ImageIO
 
 struct PickedMediaFile: Transferable {
     let url: URL
@@ -19,12 +22,129 @@ struct PickedMediaFile: Transferable {
     }
 }
 
+struct QuickLookPreviewSheet: UIViewControllerRepresentable {
+    let url: URL
+
+    func makeCoordinator() -> Coordinator { Coordinator(url: url) }
+
+    func makeUIViewController(context: Context) -> UINavigationController {
+        let controller = QLPreviewController()
+        controller.dataSource = context.coordinator
+        return UINavigationController(rootViewController: controller)
+    }
+
+    func updateUIViewController(_ uiViewController: UINavigationController, context: Context) {}
+
+    final class Coordinator: NSObject, QLPreviewControllerDataSource {
+        let url: URL
+        init(url: URL) { self.url = url }
+        func numberOfPreviewItems(in controller: QLPreviewController) -> Int { 1 }
+        func previewController(_ controller: QLPreviewController, previewItemAt index: Int) -> QLPreviewItem {
+            url as NSURL
+        }
+    }
+}
+
+struct FileThumbnailView: View {
+    let file: SharedFileItem
+    @State private var thumbImage: UIImage?
+
+    var body: some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .fill(badgeColor.opacity(0.16))
+                .frame(width: 44, height: 44)
+
+            if let thumbImage {
+                Image(uiImage: thumbImage)
+                    .resizable()
+                    .scaledToFill()
+                    .frame(width: 44, height: 44)
+                    .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+            } else {
+                Image(systemName: iconName)
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(badgeColor)
+            }
+        }
+        .task(id: file.id) {
+            guard thumbImage == nil,
+                  (file.category == "image" || file.category == "video"),
+                  let url = FileStorageManager.shared.fileURL(for: file.name) else {
+                return
+            }
+            let img = await Self.loadThumbnail(url: url, isVideo: file.category == "video")
+            if let img {
+                thumbImage = img
+            }
+        }
+    }
+
+    private var badgeColor: Color {
+        switch file.category {
+        case "image": return .green
+        case "video": return .purple
+        case "audio": return .pink
+        case "pdf": return .red
+        case "archive": return .orange
+        case "code": return .cyan
+        case "doc": return .blue
+        default: return .secondary
+        }
+    }
+
+    private var iconName: String {
+        switch file.category {
+        case "image": return "photo"
+        case "video": return "video.fill"
+        case "audio": return "music.note"
+        case "pdf": return "doc.richtext"
+        case "archive": return "archivebox"
+        case "code": return "chevron.left.forwardslash.chevron.right"
+        case "doc": return "doc.text"
+        default: return "doc"
+        }
+    }
+
+    private static func loadThumbnail(url: URL, isVideo: Bool) async -> UIImage? {
+        await Task.detached(priority: .utility) {
+            if isVideo {
+                let asset = AVAsset(url: url)
+                let generator = AVAssetImageGenerator(asset: asset)
+                generator.appliesPreferredTrackTransform = true
+                generator.maximumSize = CGSize(width: 120, height: 120)
+                if let cgImage = try? generator.copyCGImage(at: .zero, actualTime: nil) {
+                    return UIImage(cgImage: cgImage)
+                }
+                return nil
+            } else {
+                let opts: [CFString: Any] = [
+                    kCGImageSourceCreateThumbnailFromImageAlways: true,
+                    kCGImageSourceThumbnailMaxPixelSize: 120,
+                    kCGImageSourceCreateThumbnailWithTransform: true
+                ]
+                guard let src = CGImageSourceCreateWithURL(url as CFURL, nil),
+                      let cgImg = CGImageSourceCreateThumbnailAtIndex(src, 0, opts as CFDictionary) else {
+                    return nil
+                }
+                return UIImage(cgImage: cgImg)
+            }
+        }.value
+    }
+}
+
+struct IdentifiableURL: Identifiable {
+    let id = UUID()
+    let url: URL
+}
+
 struct FilesView: View {
     @EnvironmentObject var appState: AppState
     @State private var showFileImporter = false
     @State private var selectedPhotoItems: [PhotosPickerItem] = []
     @State private var isImporting = false
     @State private var showCleanConfirm = false
+    @State private var previewItem: IdentifiableURL?
     @State private var statusBanner: String?
 
     var body: some View {
@@ -75,25 +195,41 @@ struct FilesView: View {
                     Section {
                         ForEach(appState.files) { file in
                             HStack(spacing: 12) {
-                                Image(systemName: iconName(for: file.category))
-                                    .font(.title3)
-                                    .foregroundStyle(Color.accentColor)
-                                    .frame(width: 28)
+                                FileThumbnailView(file: file)
 
                                 VStack(alignment: .leading, spacing: 3) {
                                     Text(file.name)
-                                        .font(.body.weight(.medium))
+                                        .font(.subheadline.weight(.semibold))
                                         .lineLimit(1)
                                     Text("\(file.sizeFormatted) • \(file.modified)")
-                                        .font(.caption)
+                                        .font(.caption2)
                                         .foregroundStyle(.secondary)
                                 }
                                 Spacer()
+
                                 if let url = FileStorageManager.shared.fileURL(for: file.name) {
-                                    ShareLink(item: url) {
-                                        Image(systemName: "square.and.arrow.up")
+                                    HStack(spacing: 8) {
+                                        Button {
+                                            previewItem = IdentifiableURL(url: url)
+                                        } label: {
+                                            HStack(spacing: 4) {
+                                                Image(systemName: "eye.fill")
+                                                Text("Preview")
+                                            }
+                                            .font(.caption2.bold())
+                                            .padding(.horizontal, 9)
+                                            .padding(.vertical, 6)
+                                            .background(Color.accentColor.opacity(0.16), in: Capsule())
+                                            .foregroundStyle(Color.accentColor)
+                                        }
+                                        .buttonStyle(.borderless)
+
+                                        ShareLink(item: url) {
+                                            Image(systemName: "square.and.arrow.up")
+                                                .font(.callout)
+                                        }
+                                        .buttonStyle(.borderless)
                                     }
-                                    .buttonStyle(.borderless)
                                 }
                             }
                             .swipeActions(edge: .trailing) {
@@ -113,6 +249,10 @@ struct FilesView: View {
                 }
             }
             .navigationTitle("Files")
+            .sheet(item: $previewItem) { item in
+                QuickLookPreviewSheet(url: item.url)
+                    .ignoresSafeArea()
+            }
             .onAppear {
                 appState.syncIncomingShareExtensionFiles()
                 appState.refreshFiles()
@@ -222,19 +362,6 @@ struct FilesView: View {
                     }
                 }
             }
-        }
-    }
-
-    private func iconName(for category: String) -> String {
-        switch category {
-        case "image": return "photo"
-        case "video": return "video"
-        case "audio": return "music.note"
-        case "pdf": return "doc.richtext"
-        case "archive": return "archivebox"
-        case "code": return "chevron.left.forwardslash.chevron.right"
-        case "doc": return "doc.text"
-        default: return "doc"
         }
     }
 

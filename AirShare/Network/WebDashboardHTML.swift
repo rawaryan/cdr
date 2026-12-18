@@ -781,14 +781,15 @@ function openPreview(encodedPath, category) {
 function openPhotoPreview(encodedId, encodedFilename, isVideo) {
   const name = decodeURIComponent(encodedFilename);
   const fullUrl = `/photo/${encodedId}/${encodedFilename}`;
+  const inlineUrl = `${fullUrl}?inline=1`;
   document.getElementById('previewTitle').textContent = name;
   document.getElementById('previewDownload').href = fullUrl;
 
   const body = document.getElementById('previewBody');
   if (isVideo) {
-    body.innerHTML = `<video src="${fullUrl}" controls autoplay></video>`;
+    body.innerHTML = `<video src="${inlineUrl}" controls autoplay playsinline></video>`;
   } else {
-    body.innerHTML = `<img src="${fullUrl}" alt="${escapeHtml(name)}">`;
+    body.innerHTML = `<img src="${inlineUrl}" alt="${escapeHtml(name)}">`;
   }
   document.getElementById('previewModal').style.display = 'flex';
 }

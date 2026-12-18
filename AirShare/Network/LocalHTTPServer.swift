@@ -155,7 +155,15 @@ final class LocalHTTPServer {
             return
         }
 
-        let authResult = checkAuthorization(headers: headers, query: query)
+        // Allow internal Share Extension upload from same-device loopback (127.0.0.1 / ::1)
+        let isInternalShareExtUpload = method == "POST"
+            && path == "/api/upload"
+            && headers["x-airtransfer-shareext"] == "1"
+            && isLoopbackConnection(connection)
+
+        let authResult: AuthOutcome = isInternalShareExtUpload
+            ? .allowed(setCookieToken: nil)
+            : checkAuthorization(headers: headers, query: query)
         switch authResult {
         case .allowed(let setCookieToken):
             let extraHeaders = setCookieToken.map {
@@ -177,14 +185,14 @@ final class LocalHTTPServer {
 
             if initialBody.count >= contentLength {
                 let body = contentLength > 0 ? initialBody.prefix(contentLength) : Data()
-                route(method: method, path: path, query: query, body: Data(body), extraHeaders: extraHeaders, connection: connection)
+                route(method: method, path: path, query: query, headers: headers, body: Data(body), extraHeaders: extraHeaders, connection: connection)
             } else {
                 receiveRemainingBody(
                     on: connection,
                     accumulated: initialBody,
                     expectedLength: contentLength
                 ) { fullBody in
-                    self.route(method: method, path: path, query: query, body: fullBody, extraHeaders: extraHeaders, connection: connection)
+                    self.route(method: method, path: path, query: query, headers: headers, body: fullBody, extraHeaders: extraHeaders, connection: connection)
                 }
             }
 
@@ -205,6 +213,14 @@ final class LocalHTTPServer {
                 body: Data("<h2>403 Forbidden</h2><p>Valid Crypto Token link required. Copy the full link from AirTransfer on your iPhone.</p>".utf8)
             )
         }
+    }
+
+    private func isLoopbackConnection(_ connection: NWConnection) -> Bool {
+        if case .hostPort(let host, _) = connection.endpoint {
+            let h = "\(host)"
+            return h == "127.0.0.1" || h == "::1" || h == "localhost"
+        }
+        return false
     }
 
     private enum AuthOutcome {
@@ -423,6 +439,7 @@ final class LocalHTTPServer {
         method: String,
         path: String,
         query: [String: String],
+        headers: [String: String],
         body: Data,
         extraHeaders: [String: String],
         connection: NWConnection
@@ -440,25 +457,32 @@ final class LocalHTTPServer {
                 self.appState?.transferCount += 1
                 self.appState?.lastActivityText = "Sent \(name)"
             }
-            streamFileDownload(connection: connection, fileURL: fileURL, filename: name, inline: isInline, extraHeaders: extraHeaders)
+            streamFileDownload(connection: connection, fileURL: fileURL, filename: name, inline: isInline, rangeHeader: headers["range"], extraHeaders: extraHeaders)
             return
         }
 
-        // Clean path-based photo download: /photo/<encoded_id>/<filename>
+        // Clean path-based photo/video download: /photo/<encoded_id>/<filename>
         if method == "GET" && path.hasPrefix("/photo/") {
             let rest = String(path.dropFirst("/photo/".count))
             let comps = rest.split(separator: "/", maxSplits: 1)
             if let first = comps.first {
                 let assetId = String(first).removingPercentEncoding ?? String(first)
+                let isInline = query["inline"] == "1"
                 PhotoLibraryManager.shared.fetchFullAssetData(assetId: assetId) { result in
                     if let (data, filename, mime) = result {
-                        var hdrs = extraHeaders
-                        hdrs["Content-Disposition"] = "attachment; filename=\"\(filename)\""
                         DispatchQueue.main.async {
                             self.appState?.transferCount += 1
                             self.appState?.lastActivityText = "Sent photo \(filename)"
                         }
-                        self.sendResponse(connection: connection, status: "200 OK", contentType: mime, extraHeaders: hdrs, body: data)
+                        self.sendDataWithRangeSupport(
+                            connection: connection,
+                            data: data,
+                            filename: filename,
+                            mime: mime,
+                            inline: isInline,
+                            rangeHeader: headers["range"],
+                            extraHeaders: extraHeaders
+                        )
                     } else {
                         self.sendResponse(connection: connection, status: "404 Not Found", contentType: "text/plain", body: Data("Not found".utf8))
                     }
@@ -536,7 +560,7 @@ final class LocalHTTPServer {
                 self.appState?.transferCount += 1
                 self.appState?.lastActivityText = "Sent \(name)"
             }
-            streamFileDownload(connection: connection, fileURL: fileURL, filename: name, inline: isInline, extraHeaders: extraHeaders)
+            streamFileDownload(connection: connection, fileURL: fileURL, filename: name, inline: isInline, rangeHeader: headers["range"], extraHeaders: extraHeaders)
 
         case ("DELETE", "/api/files"):
             guard let name = query["name"] else {
@@ -722,13 +746,65 @@ final class LocalHTTPServer {
         }
     }
 
-    // MARK: - Streaming Download
+    // MARK: - Streaming Download with HTTP Range (206 Partial Content)
+
+    private func parseByteRange(_ rangeHeader: String?, totalSize: Int64) -> (start: Int64, end: Int64)? {
+        guard totalSize > 0,
+              let rangeHeader = rangeHeader?.lowercased(),
+              rangeHeader.hasPrefix("bytes=") else {
+            return nil
+        }
+        let spec = rangeHeader.dropFirst(6).split(separator: ",", maxSplits: 1).first ?? ""
+        let parts = spec.split(separator: "-", maxSplits: 1, omittingEmptySubsequences: false)
+        guard parts.count == 2 else { return nil }
+
+        let startStr = String(parts[0]).trimmingCharacters(in: .whitespaces)
+        let endStr = String(parts[1]).trimmingCharacters(in: .whitespaces)
+
+        if startStr.isEmpty, let suffixLen = Int64(endStr), suffixLen > 0 {
+            let start = max(0, totalSize - suffixLen)
+            return (start, totalSize - 1)
+        }
+        guard let start = Int64(startStr), start >= 0, start < totalSize else {
+            return nil
+        }
+        let end = Int64(endStr).map { min($0, totalSize - 1) } ?? (totalSize - 1)
+        guard end >= start else { return nil }
+        return (start, end)
+    }
+
+    private func sendDataWithRangeSupport(
+        connection: NWConnection,
+        data: Data,
+        filename: String,
+        mime: String,
+        inline: Bool,
+        rangeHeader: String?,
+        extraHeaders: [String: String]
+    ) {
+        let total = Int64(data.count)
+        let disposition = inline ? "inline" : "attachment; filename=\"\(filename)\""
+        if let range = parseByteRange(rangeHeader, totalSize: total) {
+            let slice = data.subdata(in: Int(range.start)..<Int(range.end + 1))
+            var hdrs = extraHeaders
+            hdrs["Accept-Ranges"] = "bytes"
+            hdrs["Content-Range"] = "bytes \(range.start)-\(range.end)/\(total)"
+            hdrs["Content-Disposition"] = disposition
+            sendResponse(connection: connection, status: "206 Partial Content", contentType: mime, extraHeaders: hdrs, body: slice)
+        } else {
+            var hdrs = extraHeaders
+            hdrs["Accept-Ranges"] = "bytes"
+            hdrs["Content-Disposition"] = disposition
+            sendResponse(connection: connection, status: "200 OK", contentType: mime, extraHeaders: hdrs, body: data)
+        }
+    }
 
     private func streamFileDownload(
         connection: NWConnection,
         fileURL: URL,
         filename: String,
         inline: Bool,
+        rangeHeader: String?,
         extraHeaders: [String: String]
     ) {
         guard let attrs = try? FileManager.default.attributesOfItem(atPath: fileURL.path),
@@ -742,15 +818,29 @@ final class LocalHTTPServer {
         let encodedName = filename.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? filename
         let disposition = inline ? "inline" : "attachment; filename=\"\(filename)\"; filename*=UTF-8''\(encodedName)"
 
+        let byteRange = parseByteRange(rangeHeader, totalSize: fileSize)
+        let startOffset = byteRange?.start ?? 0
+        let endOffset = byteRange?.end ?? max(0, fileSize - 1)
+        let contentLength = fileSize > 0 ? (endOffset - startOffset + 1) : 0
+
+        if startOffset > 0 {
+            try? handle.seek(toOffset: UInt64(startOffset))
+        }
+
+        let statusLine = byteRange != nil ? "HTTP/1.1 206 Partial Content" : "HTTP/1.1 200 OK"
         var headers = [
-            "HTTP/1.1 200 OK",
+            statusLine,
             "Content-Type: \(mime)",
-            "Content-Length: \(fileSize)",
+            "Content-Length: \(contentLength)",
+            "Accept-Ranges: bytes",
             "Content-Disposition: \(disposition)",
             "Cache-Control: no-store",
             "Access-Control-Allow-Origin: *",
             "Connection: close"
         ]
+        if let br = byteRange {
+            headers.append("Content-Range: bytes \(br.start)-\(br.end)/\(fileSize)")
+        }
         for (k, v) in extraHeaders { headers.append("\(k): \(v)") }
         let headerData = Data((headers.joined(separator: "\r\n") + "\r\n\r\n").utf8)
 
@@ -760,12 +850,20 @@ final class LocalHTTPServer {
                 connection.cancel()
                 return
             }
-            self?.sendNextFileChunk(connection: connection, handle: handle)
+            self?.sendNextFileChunk(connection: connection, handle: handle, remaining: contentLength)
         })
     }
 
-    private func sendNextFileChunk(connection: NWConnection, handle: FileHandle) {
-        let chunkSize = 262_144 // 256 KB
+    private func sendNextFileChunk(connection: NWConnection, handle: FileHandle, remaining: Int64) {
+        if remaining <= 0 {
+            try? handle.close()
+            connection.send(content: Data(), isComplete: true, completion: .contentProcessed { _ in
+                connection.cancel()
+            })
+            return
+        }
+
+        let chunkSize = Int(min(262_144, remaining)) // 256 KB
         let data = handle.readData(ofLength: chunkSize)
         if data.isEmpty {
             try? handle.close()
@@ -775,13 +873,14 @@ final class LocalHTTPServer {
             return
         }
 
+        let nextRemaining = remaining - Int64(data.count)
         connection.send(content: data, completion: .contentProcessed { [weak self] error in
             if error != nil {
                 try? handle.close()
                 connection.cancel()
                 return
             }
-            self?.sendNextFileChunk(connection: connection, handle: handle)
+            self?.sendNextFileChunk(connection: connection, handle: handle, remaining: nextRemaining)
         })
     }
 
