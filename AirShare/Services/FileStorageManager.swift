@@ -106,6 +106,16 @@ final class FileStorageManager {
         try? fm.removeItem(at: url)
     }
 
+    func deleteAllFiles() {
+        ensureDirectory()
+        guard let urls = try? fm.contentsOfDirectory(at: documentsDirectory, includingPropertiesForKeys: nil, options: [.skipsHiddenFiles]) else {
+            return
+        }
+        for url in urls {
+            try? fm.removeItem(at: url)
+        }
+    }
+
     private func uniqueURL(for filename: String) -> URL {
         let base = (filename as NSString).deletingPathExtension
         let ext = (filename as NSString).pathExtension

@@ -7,7 +7,7 @@ enum WebDashboardHTML {
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>AirShare — Local Wi-Fi</title>
+<title>AirTransfer — Local Wi-Fi</title>
 <style>
   :root {
     --bg: #070b10;
@@ -26,7 +26,7 @@ enum WebDashboardHTML {
   * { box-sizing: border-box; margin: 0; padding: 0; }
   body {
     font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, Inter, sans-serif;
-    background: radial-gradient(circle at top right, rgba(16, 212, 132, 0.08), transparent 40%),
+    background: radial-gradient(circle at top right, rgba(16, 212, 132, 0.09), transparent 40%),
                 radial-gradient(circle at bottom left, rgba(6, 182, 212, 0.07), transparent 40%),
                 var(--bg);
     color: var(--text);
@@ -35,7 +35,7 @@ enum WebDashboardHTML {
     flex-direction: column;
   }
   header {
-    background: rgba(11, 17, 24, 0.82);
+    background: rgba(11, 17, 24, 0.85);
     backdrop-filter: blur(18px);
     -webkit-backdrop-filter: blur(18px);
     border-bottom: 1px solid var(--border);
@@ -49,16 +49,31 @@ enum WebDashboardHTML {
     top: 0;
     z-index: 20;
   }
-  .brand { display: flex; align-items: center; gap: 12px; }
+  .brand { display: flex; align-items: center; gap: 13px; }
   .logo {
-    width: 40px; height: 40px; border-radius: 12px;
+    width: 42px; height: 42px; border-radius: 12px;
     background: linear-gradient(135deg, var(--accent), var(--accent-2));
     display: grid; place-items: center;
-    font-weight: 800; color: #032014; font-size: 18px;
-    box-shadow: 0 6px 20px rgba(16, 212, 132, 0.25);
+    font-weight: 900; color: #032014; font-size: 17px;
+    box-shadow: 0 6px 22px rgba(16, 212, 132, 0.28);
+    letter-spacing: -0.5px;
   }
-  .brand h1 { font-size: 17px; font-weight: 700; letter-spacing: -0.2px; }
-  .brand small { color: var(--muted); font-size: 12px; display: block; margin-top: 1px; }
+  .brand-title {
+    display: flex; align-items: center; gap: 8px;
+  }
+  .brand h1 {
+    font-size: 19px; font-weight: 800; letter-spacing: -0.3px;
+    background: linear-gradient(90deg, #ffffff, #a7f3d0);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+  .brand-badge {
+    font-size: 10px; font-weight: 700; text-transform: uppercase;
+    padding: 2px 7px; border-radius: 6px;
+    background: var(--accent-dim); color: var(--accent);
+    border: 1px solid rgba(16, 212, 132, 0.35);
+  }
+  .brand small { color: var(--muted); font-size: 12px; display: block; margin-top: 2px; }
   .device-pills { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
   .pill {
     background: var(--surface-2);
@@ -139,14 +154,19 @@ enum WebDashboardHTML {
     cursor: pointer;
     display: inline-flex; align-items: center; gap: 6px;
     text-decoration: none;
-    transition: transform .1s ease, filter .15s ease;
+    transition: all .15s ease;
   }
   .btn:hover { filter: brightness(1.08); }
-  .btn:active { transform: scale(0.98); }
+  .btn:active { transform: scale(0.97); }
   .btn-secondary {
     background: var(--surface-2);
     color: var(--text);
     border: 1px solid var(--border);
+  }
+  .btn-copied {
+    background: rgba(16, 212, 132, 0.22) !important;
+    color: #34d399 !important;
+    border: 1px solid var(--accent) !important;
   }
   .btn-danger {
     background: rgba(239, 68, 68, 0.14);
@@ -172,6 +192,30 @@ enum WebDashboardHTML {
     outline: none;
   }
   input[type="text"]:focus, select:focus, textarea:focus { border-color: var(--accent); }
+
+  .cat-bar {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-bottom: 14px;
+    align-items: center;
+  }
+  .cat-pill {
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    color: var(--muted);
+    padding: 6px 13px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all .15s;
+  }
+  .cat-pill.active {
+    background: var(--accent-dim);
+    border-color: var(--accent);
+    color: var(--accent);
+  }
 
   .file-list { display: flex; flex-direction: column; gap: 9px; }
   .file-row {
@@ -300,10 +344,13 @@ enum WebDashboardHTML {
 <body>
 <header>
   <div class="brand">
-    <div class="logo">A</div>
+    <div class="logo">AT</div>
     <div>
-      <h1 id="deviceName">iPhone</h1>
-      <small id="deviceSub">Connecting to AirShare...</small>
+      <div class="brand-title">
+        <h1>AirTransfer</h1>
+        <span class="brand-badge">Wi-Fi</span>
+      </div>
+      <small id="deviceSub">Connecting to iPhone...</small>
     </div>
   </div>
   <div class="device-pills">
@@ -340,7 +387,8 @@ enum WebDashboardHTML {
     <div class="card">
       <div class="toolbar">
         <div>
-          <h3 style="font-size:16px;">iPhone Shared Files <span id="fileCount" style="color:var(--muted);font-weight:500;font-size:13px;"></span></h3>
+          <h3 style="font-size:16px;">Shared Files <span id="fileCount" style="color:var(--muted);font-weight:500;font-size:13px;"></span></h3>
+          <small style="color:var(--muted)">Files here are copies in AirTransfer storage (deleting them will not delete your iPhone Photos)</small>
         </div>
         <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
           <input id="fileSearch" type="text" placeholder="Search files..." oninput="renderFiles()">
@@ -350,6 +398,7 @@ enum WebDashboardHTML {
             <option value="size">Largest First</option>
           </select>
           <button class="btn btn-secondary" onclick="loadFiles()">Refresh</button>
+          <button class="btn btn-danger" onclick="cleanAllFiles()">Clean All</button>
         </div>
       </div>
       <div id="fileList" class="file-list">
@@ -363,11 +412,23 @@ enum WebDashboardHTML {
     <div class="card">
       <div class="toolbar">
         <div>
-          <h3 style="font-size:16px;">iPhone Photo Library</h3>
-          <small style="color:var(--muted)">Save full-resolution photos &amp; videos directly to your PC</small>
+          <h3 style="font-size:16px;">iPhone Photo Library <span id="photoTotal" style="color:var(--muted);font-weight:500;font-size:13px;"></span></h3>
+          <small style="color:var(--muted)">Browse by album or category and save full-resolution originals</small>
         </div>
-        <button class="btn btn-secondary" onclick="loadPhotos(true)">Refresh Photos</button>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+          <select id="albumSelect" onchange="onAlbumChange()">
+            <option value="all">All Albums</option>
+          </select>
+          <button class="btn btn-secondary" onclick="loadPhotos(true)">Refresh</button>
+        </div>
       </div>
+
+      <div class="cat-bar">
+        <button class="cat-pill active" onclick="setPhotoCategory('all', this)">All</button>
+        <button class="cat-pill" onclick="setPhotoCategory('photos', this)">Photos</button>
+        <button class="cat-pill" onclick="setPhotoCategory('videos', this)">Videos</button>
+      </div>
+
       <div id="photoGrid" class="photo-grid">
         <div class="empty">Click Photos tab to load library...</div>
       </div>
@@ -405,7 +466,7 @@ enum WebDashboardHTML {
     <div class="modal-head">
       <strong id="previewTitle" style="font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">Preview</strong>
       <div style="display:flex;gap:8px;">
-        <a id="previewDownload" class="btn" href="#" download>Download</a>
+        <a id="previewDownload" class="btn" href="#">Download</a>
         <button class="btn btn-secondary" onclick="closePreview()">Close</button>
       </div>
     </div>
@@ -419,6 +480,9 @@ enum WebDashboardHTML {
 let allFiles = [];
 let photoOffset = 0;
 let photosLoadedOnce = false;
+let albumsLoadedOnce = false;
+let currentAlbumId = 'all';
+let currentPhotoCategory = 'all';
 
 function showToast(msg) {
   const t = document.getElementById('toast');
@@ -428,12 +492,56 @@ function showToast(msg) {
   window._toastTimer = setTimeout(() => t.style.display = 'none', 2600);
 }
 
+function copyText(text, btn) {
+  const done = () => {
+    if (btn) {
+      const orig = btn.dataset.orig || btn.textContent;
+      btn.dataset.orig = orig;
+      btn.textContent = '✓ Copied!';
+      btn.classList.add('btn-copied');
+      clearTimeout(btn._copyTimer);
+      btn._copyTimer = setTimeout(() => {
+        btn.textContent = orig;
+        btn.classList.remove('btn-copied');
+      }, 1800);
+    }
+    showToast('Copied to clipboard');
+  };
+
+  if (navigator.clipboard && window.isSecureContext) {
+    navigator.clipboard.writeText(text).then(done).catch(() => fallbackCopy(text, done));
+  } else {
+    fallbackCopy(text, done);
+  }
+}
+
+function fallbackCopy(text, onSuccess) {
+  const ta = document.createElement('textarea');
+  ta.value = text;
+  ta.style.position = 'fixed';
+  ta.style.left = '-9999px';
+  ta.style.top = '0';
+  document.body.appendChild(ta);
+  ta.focus();
+  ta.select();
+  try {
+    document.execCommand('copy');
+    onSuccess();
+  } catch (e) {
+    showToast('Copy failed');
+  }
+  document.body.removeChild(ta);
+}
+
 function switchTab(name, btn) {
   document.querySelectorAll('.tab').forEach(b => b.classList.remove('active'));
   document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
   btn.classList.add('active');
   document.getElementById('panel-' + name).classList.add('active');
-  if (name === 'photos' && !photosLoadedOnce) loadPhotos(true);
+  if (name === 'photos') {
+    if (!albumsLoadedOnce) loadAlbums();
+    if (!photosLoadedOnce) loadPhotos(true);
+  }
   if (name === 'drop') loadDrops();
 }
 
@@ -442,8 +550,7 @@ async function loadInfo() {
     const res = await fetch('/api/info');
     if (!res.ok) return;
     const data = await res.json();
-    document.getElementById('deviceName').textContent = data.deviceName || 'iPhone';
-    document.getElementById('deviceSub').textContent = `iOS ${data.systemVersion} • ${data.ip}:${data.port}`;
+    document.getElementById('deviceSub').textContent = `${data.deviceName || 'iPhone'} • iOS ${data.systemVersion} • ${data.ip}:${data.port}`;
     document.getElementById('batteryPill').textContent = `Battery: ${data.batteryPercent}%`;
     document.getElementById('storagePill').textContent = `Free: ${data.freeStorage}`;
   } catch (e) {}
@@ -484,9 +591,10 @@ function renderFiles() {
     const cat = f.category || 'file';
     const label = (f.ext || cat).toUpperCase().slice(0, 4);
     const enc = encodeURIComponent(f.name);
+    const fileUrl = `/files/${enc}`;
     const canPreview = ['image', 'video', 'audio', 'pdf'].includes(cat);
     const badgeHtml = cat === 'image'
-      ? `<div class="file-badge cat-image"><img loading="lazy" src="/api/download?name=${enc}&inline=1" alt=""></div>`
+      ? `<div class="file-badge cat-image"><img loading="lazy" src="${fileUrl}?inline=1" alt=""></div>`
       : `<div class="file-badge cat-${cat}">${escapeHtml(label)}</div>`;
 
     return `
@@ -500,7 +608,7 @@ function renderFiles() {
         </div>
         <div class="file-actions">
           ${canPreview ? `<button class="btn btn-secondary" onclick="openPreview('${enc}', '${cat}')">Preview</button>` : ''}
-          <a class="btn" href="/api/download?name=${enc}" download>Download</a>
+          <a class="btn" href="${fileUrl}">Download</a>
           <button class="btn btn-danger" onclick="deleteFile('${enc}')">Delete</button>
         </div>
       </div>
@@ -510,11 +618,10 @@ function renderFiles() {
 
 function openPreview(encodedName, category) {
   const name = decodeURIComponent(encodedName);
-  const url = `/api/download?name=${encodedName}&inline=1`;
+  const url = `/files/${encodedName}?inline=1`;
   document.getElementById('previewTitle').textContent = name;
   const dl = document.getElementById('previewDownload');
-  dl.href = `/api/download?name=${encodedName}`;
-  dl.setAttribute('download', name);
+  dl.href = `/files/${encodedName}`;
 
   const body = document.getElementById('previewBody');
   if (category === 'image') {
@@ -536,10 +643,20 @@ function closePreview() {
 
 async function deleteFile(encodedName) {
   const name = decodeURIComponent(encodedName);
-  if (!confirm(`Delete "${name}" from iPhone?`)) return;
+  if (!confirm(`Delete "${name}" from AirTransfer? (Your original iPhone Photos will not be deleted.)`)) return;
   const res = await fetch(`/api/files?name=${encodedName}`, { method: 'DELETE' });
   if (res.ok) {
     showToast('Deleted ' + name);
+    loadFiles();
+  }
+}
+
+async function cleanAllFiles() {
+  if (!allFiles.length) return;
+  if (!confirm(`Remove all ${allFiles.length} shared file(s) from AirTransfer storage? Your original iPhone Photos will remain safe.`)) return;
+  const res = await fetch('/api/files/all', { method: 'DELETE' });
+  if (res.ok) {
+    showToast('Cleaned all shared files');
     loadFiles();
   }
 }
@@ -587,6 +704,31 @@ function uploadSingleFile(file, onProgress) {
   });
 }
 
+async function loadAlbums() {
+  try {
+    const res = await fetch('/api/albums');
+    const albums = await res.json();
+    if (!Array.isArray(albums)) return;
+    albumsLoadedOnce = true;
+    const sel = document.getElementById('albumSelect');
+    sel.innerHTML = '<option value="all">All Albums</option>' + albums.map(a =>
+      `<option value="${escapeHtml(a.id)}">${escapeHtml(a.title)} (${a.count})</option>`
+    ).join('');
+  } catch (e) {}
+}
+
+function onAlbumChange() {
+  currentAlbumId = document.getElementById('albumSelect').value;
+  loadPhotos(true);
+}
+
+function setPhotoCategory(cat, btn) {
+  currentPhotoCategory = cat;
+  document.querySelectorAll('.cat-pill').forEach(p => p.classList.remove('active'));
+  btn.classList.add('active');
+  loadPhotos(true);
+}
+
 async function loadPhotos(reset) {
   const grid = document.getElementById('photoGrid');
   const moreBtn = document.getElementById('loadMorePhotosBtn');
@@ -595,7 +737,8 @@ async function loadPhotos(reset) {
     grid.innerHTML = '<div class="empty">Loading Photo Library (allow permission on iPhone if prompted)...</div>';
   }
   try {
-    const res = await fetch(`/api/photos?offset=${photoOffset}&limit=40`);
+    const url = `/api/photos?offset=${photoOffset}&limit=40&albumId=${encodeURIComponent(currentAlbumId)}&category=${encodeURIComponent(currentPhotoCategory)}`;
+    const res = await fetch(url);
     const data = await res.json();
     photosLoadedOnce = true;
     if (data.error) {
@@ -603,18 +746,20 @@ async function loadPhotos(reset) {
       moreBtn.style.display = 'none';
       return;
     }
+    document.getElementById('photoTotal').textContent = `(${data.totalCount || 0})`;
     if (reset) grid.innerHTML = '';
     if (!data.items.length && reset) {
-      grid.innerHTML = '<div class="empty">No photos found.</div>';
+      grid.innerHTML = '<div class="empty">No photos or videos in this album/category.</div>';
       moreBtn.style.display = 'none';
       return;
     }
     data.items.forEach(item => {
       const card = document.createElement('div');
       card.className = 'photo-card';
+      const dlUrl = `/photo/${encodeURIComponent(item.id)}/${encodeURIComponent(item.filename)}`;
       card.innerHTML = `
-        <img loading="lazy" src="/api/photo/thumb?id=${encodeURIComponent(item.id)}" alt="photo">
-        <a class="photo-dl" href="/api/photo/full?id=${encodeURIComponent(item.id)}" download="${escapeHtml(item.filename)}">Save</a>
+        <img loading="lazy" src="/api/photo/thumb?id=${encodeURIComponent(item.id)}" alt="${escapeHtml(item.filename)}">
+        <a class="photo-dl" href="${dlUrl}">Save</a>
         ${item.isVideo ? `<span class="photo-badge">VIDEO ${escapeHtml(item.duration)}</span>` : ''}
       `;
       grid.appendChild(card);
@@ -651,15 +796,20 @@ async function loadDrops() {
     el.innerHTML = '<div class="empty">No drops yet.</div>';
     return;
   }
-  el.innerHTML = items.map(d => `
+  el.innerHTML = items.map((d, idx) => `
     <div class="drop-item">
-      <pre>${escapeHtml(d.text)}</pre>
+      <pre id="drop-text-${idx}">${escapeHtml(d.text)}</pre>
       <div style="display:flex;justify-content:space-between;align-items:center;font-size:11px;color:var(--muted);">
         <span>${escapeHtml(d.sender)} &bull; ${escapeHtml(d.time)}</span>
-        <button class="btn btn-secondary" style="padding:4px 8px;font-size:11px;" onclick='navigator.clipboard.writeText(${JSON.stringify(d.text)});showToast("Copied")'>Copy</button>
+        <button class="btn btn-secondary" style="padding:5px 10px;font-size:11px;" onclick="copyDrop(${idx}, this)">Copy</button>
       </div>
     </div>
   `).join('');
+}
+
+function copyDrop(idx, btn) {
+  const el = document.getElementById('drop-text-' + idx);
+  if (el) copyText(el.textContent, btn);
 }
 
 async function sendDrop() {

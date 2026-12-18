@@ -1,6 +1,6 @@
 workflows:
   ios-sideload-ipa:
-    name: Build Unsigned IPA for Sideloading
+    name: Build Unsigned AirTransfer IPA for Sideloading
     max_build_duration: 30
     instance_type: mac_mini_m2
     environment:
@@ -15,8 +15,8 @@ workflows:
       - name: Build unsigned iOS app
         script: |
           xcodebuild \
-            -project AirShare.xcodeproj \
-            -scheme AirShare \
+            -project AirTransfer.xcodeproj \
+            -scheme AirTransfer \
             -configuration Release \
             -sdk iphoneos \
             -derivedDataPath build/DerivedData \
@@ -28,9 +28,9 @@ workflows:
       - name: Package IPA for Sideloadly / AltStore
         script: |
           mkdir -p build/Payload
-          cp -r build/DerivedData/Build/Products/Release-iphoneos/AirShare.app build/Payload/
+          cp -r build/DerivedData/Build/Products/Release-iphoneos/AirTransfer.app build/Payload/
           cd build
-          zip -r -y AirShare.ipa Payload
-          ls -lh AirShare.ipa
+          zip -r -y AirTransfer.ipa Payload
+          ls -lh AirTransfer.ipa
     artifacts:
-      - build/AirShare.ipa
+      - build/AirTransfer.ipa

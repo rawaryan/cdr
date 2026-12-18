@@ -5,7 +5,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
-	<string>AirShare</string>
+	<string>AirTransfer</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -36,11 +36,11 @@
 		<string>_http._tcp</string>
 	</array>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>AirShare uses your local Wi-Fi network to host a private web dashboard so you can transfer files, photos, and text with your PC.</string>
+	<string>AirTransfer uses your local Wi-Fi network to host a private web dashboard so you can transfer files, photos, and text with your PC.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
-	<string>AirShare needs permission to save received photos and videos to your Photo Library.</string>
+	<string>AirTransfer needs permission to save received photos and videos to your Photo Library.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>AirShare needs access to your Photo Library so you can browse and download photos and videos to your PC over Wi-Fi.</string>
+	<string>AirTransfer needs access to your Photo Library so you can browse and download photos and videos to your PC over Wi-Fi.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

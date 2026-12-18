@@ -4,8 +4,8 @@ import UIKit
 
 final class LocalHTTPServer {
     private var listener: NWListener?
-    private let queue = DispatchQueue(label: "com.airshare.httpserver", qos: .userInitiated, attributes: .concurrent)
-    private let sseQueue = DispatchQueue(label: "com.airshare.sse")
+    private let queue = DispatchQueue(label: "com.airtransfer.httpserver", qos: .userInitiated, attributes: .concurrent)
+    private let sseQueue = DispatchQueue(label: "com.airtransfer.sse")
     private var sseClients: [NWConnection] = []
     private weak var appState: AppState?
     let port: UInt16
@@ -20,7 +20,7 @@ final class LocalHTTPServer {
         let params = NWParameters.tcp
         params.allowLocalEndpointReuse = true
         guard let nwPort = NWEndpoint.Port(rawValue: port) else {
-            throw NSError(domain: "AirShare", code: 1, userInfo: [NSLocalizedDescriptionKey: "Invalid port"])
+            throw NSError(domain: "AirTransfer", code: 1, userInfo: [NSLocalizedDescriptionKey: "Invalid port"])
         }
         let listener = try NWListener(using: params, on: nwPort)
         listener.stateUpdateHandler = { [weak self] state in
@@ -155,17 +155,15 @@ final class LocalHTTPServer {
             return
         }
 
-        // Auth check before reading large bodies
         let authResult = checkAuthorization(headers: headers, query: query)
         switch authResult {
         case .allowed(let setCookieToken):
             let extraHeaders = setCookieToken.map {
-                ["Set-Cookie": "airshare_token=\($0); Path=/; HttpOnly; SameSite=Lax"]
+                ["Set-Cookie": "airtransfer_token=\($0); Path=/; HttpOnly; SameSite=Lax"]
             } ?? [:]
 
             let contentLength = Int(headers["content-length"] ?? "0") ?? 0
 
-            // Stream large uploads directly to disk without buffering in RAM
             if method == "POST" && path == "/api/upload" {
                 streamUploadToDisk(
                     connection: connection,
@@ -195,7 +193,7 @@ final class LocalHTTPServer {
                 connection: connection,
                 status: "401 Unauthorized",
                 contentType: "text/html; charset=utf-8",
-                extraHeaders: ["WWW-Authenticate": "Basic realm=\"AirShare\""],
+                extraHeaders: ["WWW-Authenticate": "Basic realm=\"AirTransfer\""],
                 body: Data("<h2>401 Unauthorized</h2><p>Username and password required.</p>".utf8)
             )
 
@@ -204,7 +202,7 @@ final class LocalHTTPServer {
                 connection: connection,
                 status: "403 Forbidden",
                 contentType: "text/html; charset=utf-8",
-                body: Data("<h2>403 Forbidden</h2><p>Valid Crypto Token link required. Copy the full link from AirShare on your iPhone.</p>".utf8)
+                body: Data("<h2>403 Forbidden</h2><p>Valid Crypto Token link required. Copy the full link from AirTransfer on your iPhone.</p>".utf8)
             )
         }
     }
@@ -231,8 +229,8 @@ final class LocalHTTPServer {
 
         if auth.useCryptoToken && !auth.cryptoToken.isEmpty {
             let queryToken = query["token"]
-            let headerToken = headers["x-airshare-token"]
-            let cookieToken = extractCookie(named: "airshare_token", from: headers["cookie"])
+            let headerToken = headers["x-airtransfer-token"]
+            let cookieToken = extractCookie(named: "airtransfer_token", from: headers["cookie"])
             let provided = queryToken ?? headerToken ?? cookieToken
 
             if provided == auth.cryptoToken {
@@ -421,6 +419,46 @@ final class LocalHTTPServer {
         extraHeaders: [String: String],
         connection: NWConnection
     ) {
+        // Clean path-based file download: /files/<filename>
+        if method == "GET" && path.hasPrefix("/files/") {
+            let rawName = String(path.dropFirst("/files/".count))
+            let name = rawName.removingPercentEncoding ?? rawName
+            guard !name.isEmpty, let fileURL = FileStorageManager.shared.fileURL(for: name) else {
+                sendResponse(connection: connection, status: "404 Not Found", contentType: "text/plain", body: Data("File not found".utf8))
+                return
+            }
+            let isInline = query["inline"] == "1"
+            DispatchQueue.main.async {
+                self.appState?.transferCount += 1
+                self.appState?.lastActivityText = "Sent \(name)"
+            }
+            streamFileDownload(connection: connection, fileURL: fileURL, filename: name, inline: isInline, extraHeaders: extraHeaders)
+            return
+        }
+
+        // Clean path-based photo download: /photo/<encoded_id>/<filename>
+        if method == "GET" && path.hasPrefix("/photo/") {
+            let rest = String(path.dropFirst("/photo/".count))
+            let comps = rest.split(separator: "/", maxSplits: 1)
+            if let first = comps.first {
+                let assetId = String(first).removingPercentEncoding ?? String(first)
+                PhotoLibraryManager.shared.fetchFullAssetData(assetId: assetId) { result in
+                    if let (data, filename, mime) = result {
+                        var hdrs = extraHeaders
+                        hdrs["Content-Disposition"] = "attachment; filename=\"\(filename)\""
+                        DispatchQueue.main.async {
+                            self.appState?.transferCount += 1
+                            self.appState?.lastActivityText = "Sent photo \(filename)"
+                        }
+                        self.sendResponse(connection: connection, status: "200 OK", contentType: mime, extraHeaders: hdrs, body: data)
+                    } else {
+                        self.sendResponse(connection: connection, status: "404 Not Found", contentType: "text/plain", body: Data("Not found".utf8))
+                    }
+                }
+                return
+            }
+        }
+
         switch (method, path) {
         case ("GET", "/"):
             sendResponse(
@@ -494,10 +532,33 @@ final class LocalHTTPServer {
             }
             sendJSON(connection: connection, object: ["ok": true], extraHeaders: extraHeaders)
 
+        case ("DELETE", "/api/files/all"):
+            FileStorageManager.shared.deleteAllFiles()
+            DispatchQueue.main.async {
+                self.appState?.lastActivityText = "Cleaned all shared files"
+                self.appState?.notifyFilesChanged()
+            }
+            sendJSON(connection: connection, object: ["ok": true], extraHeaders: extraHeaders)
+
+        case ("GET", "/api/albums"):
+            PhotoLibraryManager.shared.fetchAlbums { result in
+                switch result {
+                case .success(let albums):
+                    let data = (try? JSONEncoder().encode(albums)) ?? Data("[]".utf8)
+                    self.sendResponse(connection: connection, status: "200 OK", contentType: "application/json; charset=utf-8", extraHeaders: extraHeaders, body: data)
+                case .failure(let err):
+                    let errObj = ["error": err.localizedDescription]
+                    let data = (try? JSONSerialization.data(withJSONObject: errObj)) ?? Data("{}".utf8)
+                    self.sendResponse(connection: connection, status: "200 OK", contentType: "application/json; charset=utf-8", extraHeaders: extraHeaders, body: data)
+                }
+            }
+
         case ("GET", "/api/photos"):
             let offset = Int(query["offset"] ?? "0") ?? 0
             let limit = min(Int(query["limit"] ?? "40") ?? 40, 100)
-            PhotoLibraryManager.shared.fetchAssets(offset: offset, limit: limit) { result in
+            let albumId = query["albumId"]
+            let category = query["category"] ?? "all"
+            PhotoLibraryManager.shared.fetchAssets(offset: offset, limit: limit, albumId: albumId, category: category) { result in
                 switch result {
                 case .success(let page):
                     let data = (try? JSONEncoder().encode(page)) ?? Data("{}".utf8)
@@ -663,7 +724,7 @@ final class LocalHTTPServer {
             "Cache-Control: no-store",
             "Access-Control-Allow-Origin: *",
             "Access-Control-Allow-Methods: GET, POST, DELETE, OPTIONS",
-            "Access-Control-Allow-Headers: Content-Type, Authorization, X-AirShare-Token",
+            "Access-Control-Allow-Headers: Content-Type, Authorization, X-AirTransfer-Token",
             "Connection: close"
         ]
         for (k, v) in extraHeaders {

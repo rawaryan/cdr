@@ -1,14 +1,14 @@
-# AirShare — Native iOS Local Wi-Fi File & Data Sharing
+# AirTransfer — Native iOS Local Wi-Fi File & Data Sharing
 
-AirDroid-style native iOS app (Swift + SwiftUI) that runs a private HTTP server over your local Wi-Fi network so you can transfer files, browse & download iPhone Photos/Videos, and sync Clipboard/Links with your PC browser — no USB cable or internet required.
+AirDroid-style native iOS app (Swift + SwiftUI) that runs a private HTTP server over your local Wi-Fi network so you can transfer files, browse iPhone Photo Albums & download full-resolution Photos/Videos, and sync Clipboard/Links with your PC browser — no USB cable or internet required.
 
 ## Features
-- **Local Wi-Fi Web Dashboard**: Open `http://<iPhone-IP>:8080` in any PC browser.
-- **Two-Way File Transfer**: Drag & drop files from PC to iPhone with live upload progress, or download/delete files from iPhone.
-- **iPhone Photo Library Access**: Browse your iPhone photos & videos from your PC browser and download full-resolution originals.
-- **Clipboard & Text Drop**: Sync clipboard text and send quick links/notes between iPhone and PC.
-- **Files App Integration**: `UIFileSharingEnabled` is enabled so shared files also appear in the built-in iOS **Files** app.
-- **QR Code & Keep-Awake**: Scan/copy the Wi-Fi URL easily and keep the screen awake during large transfers.
+- **Manual Start Control**: Server stays OFF by default until you tap **Start**.
+- **Custom Port, Username/Password & Crypto Token**: Configure custom port, HTTP Basic Auth, and optional Crypto Token links (`?token=...`) with or without password in **Settings**.
+- **Clean Download URLs**: Direct `/files/<filename>` and `/photo/<id>/<filename>` URLs so both Chrome and IDM download with exact iPhone filenames and extensions.
+- **iPhone Photo Albums & Categories**: Browse all iPhone albums (Recents, Favorites, Screenshots, Selfies, Custom Albums) and filter by Photos/Videos.
+- **Instant Live Sync**: Real-time SSE updates between iPhone and PC browser, plus streaming uploads/downloads.
+- **Files App Integration**: Shared copies are stored in `On My iPhone → AirTransfer` with one-tap **Clean All** (never deletes your original iPhone Photos).
 
 ---
 
@@ -17,8 +17,8 @@ AirDroid-style native iOS app (Swift + SwiftUI) that runs a private HTTP server 
 1. Push this `native-ios` folder to a GitHub/GitLab/Bitbucket repository.
 2. Log in to [Codemagic.io](https://codemagic.io) and add your repository.
 3. Codemagic will automatically detect `codemagic.yaml` (`ios-sideload-ipa` workflow).
-4. Click **Start new build** — no Apple Developer certificates or provisioning profiles are required!
-5. When the build finishes, download **`AirShare.ipa`** from the **Artifacts** section.
+4. Click **Start new build** — no Apple Developer certificates or provisioning profiles are required.
+5. When the build finishes, download **`AirTransfer.ipa`** from the **Artifacts** section.
 
 ---
 
@@ -27,17 +27,9 @@ AirDroid-style native iOS app (Swift + SwiftUI) that runs a private HTTP server 
 ### Option A: Sideloadly (Windows / macOS)
 1. Download and open **Sideloadly**.
 2. Connect your iPhone via USB (or Wi-Fi sync).
-3. Drag and drop `AirShare.ipa` into Sideloadly, enter your Apple ID, and click **Start**.
+3. Drag and drop `AirTransfer.ipa` into Sideloadly, enter your Apple ID, and click **Start**.
 4. On your iPhone: go to **Settings → General → VPN & Device Management**, tap your Apple ID, and tap **Trust**.
 
 ### Option B: AltStore / SideStore
-1. Send `AirShare.ipa` to your iPhone.
+1. Send `AirTransfer.ipa` to your iPhone.
 2. Open it in **AltStore** or **SideStore** to sign and install.
-
----
-
-## How to Use
-1. Connect your iPhone and PC to the **same Wi-Fi network**.
-2. Open **AirShare** on your iPhone and allow **Local Network** permission when prompted.
-3. Type the shown URL (e.g. `http://192.168.1.45:8080`) into your PC browser.
-4. Transfer files, download photos/videos, or sync clipboard & links!

@@ -19,7 +19,7 @@ struct DashboardView: View {
                 }
                 .padding()
             }
-            .navigationTitle("AirShare")
+            .navigationTitle("AirTransfer")
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button {

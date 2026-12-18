@@ -25,6 +25,7 @@ struct FilesView: View {
     @State private var showFileImporter = false
     @State private var selectedPhotoItems: [PhotosPickerItem] = []
     @State private var isImporting = false
+    @State private var showCleanConfirm = false
     @State private var statusBanner: String?
 
     var body: some View {
@@ -62,7 +63,7 @@ struct FilesView: View {
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 36)
                 } else {
-                    Section("Shared Folder (\(appState.files.count))") {
+                    Section {
                         ForEach(appState.files) { file in
                             HStack(spacing: 12) {
                                 Image(systemName: iconName(for: file.category))
@@ -95,16 +96,29 @@ struct FilesView: View {
                                 }
                             }
                         }
+                    } header: {
+                        Text("Shared Folder (\(appState.files.count))")
+                    } footer: {
+                        Text("Files here are copies stored in On My iPhone → AirTransfer. Deleting or cleaning them frees app storage without touching your original Photos Library.")
                     }
                 }
             }
             .navigationTitle("Files")
             .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
+                ToolbarItemGroup(placement: .topBarLeading) {
                     Button {
                         appState.refreshFiles()
                     } label: {
                         Image(systemName: "arrow.clockwise")
+                    }
+
+                    if !appState.files.isEmpty {
+                        Button(role: .destructive) {
+                            showCleanConfirm = true
+                        } label: {
+                            Image(systemName: "trash")
+                                .foregroundStyle(.red)
+                        }
                     }
                 }
                 ToolbarItemGroup(placement: .topBarTrailing) {
@@ -117,6 +131,20 @@ struct FilesView: View {
                         Image(systemName: "doc.badge.plus")
                     }
                 }
+            }
+            .confirmationDialog(
+                "Clean all \(appState.files.count) shared files?",
+                isPresented: $showCleanConfirm,
+                titleVisibility: .visible
+            ) {
+                Button("Clean All Shared Files", role: .destructive) {
+                    FileStorageManager.shared.deleteAllFiles()
+                    appState.notifyFilesChanged()
+                    showBanner("Cleaned all shared files")
+                }
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text("This only removes copies inside AirTransfer. Your original iPhone Photos Library will not be affected.")
             }
             .fileImporter(
                 isPresented: $showFileImporter,
@@ -149,12 +177,14 @@ struct FilesView: View {
                     var imported = 0
                     await withTaskGroup(of: Bool.self) { group in
                         for item in items {
+                            let localId = item.itemIdentifier
                             group.addTask {
                                 if let picked = try? await item.loadTransferable(type: PickedMediaFile.self) {
+                                    let exactName = localId.flatMap { PhotoLibraryManager.originalFilename(forLocalIdentifier: $0) } ?? picked.filename
                                     do {
                                         try FileStorageManager.shared.moveTempFile(
                                             from: picked.url,
-                                            named: picked.filename
+                                            named: exactName
                                         )
                                         return true
                                     } catch {
