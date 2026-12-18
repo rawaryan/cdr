@@ -453,6 +453,22 @@ final class LocalHTTPServer {
                 return
             }
             let isInline = query["inline"] == "1"
+            let ext = (name as NSString).pathExtension.lowercased()
+            if isInline && (ext == "mov" || ext == "m4v") {
+                VideoTranscoder.shared.transcodedMP4URL(for: fileURL) { mp4URL in
+                    let targetURL = mp4URL ?? fileURL
+                    let targetName = mp4URL != nil ? "preview.mp4" : name
+                    self.streamFileDownload(
+                        connection: connection,
+                        fileURL: targetURL,
+                        filename: targetName,
+                        inline: true,
+                        rangeHeader: headers["range"],
+                        extraHeaders: extraHeaders
+                    )
+                }
+                return
+            }
             DispatchQueue.main.async {
                 self.appState?.transferCount += 1
                 self.appState?.lastActivityText = "Sent \(name)"
@@ -470,6 +486,37 @@ final class LocalHTTPServer {
                 let isInline = query["inline"] == "1"
                 PhotoLibraryManager.shared.fetchFullAssetData(assetId: assetId) { result in
                     if let (data, filename, mime) = result {
+                        let ext = (filename as NSString).pathExtension.lowercased()
+                        if isInline && (ext == "mov" || ext == "m4v") {
+                            let tempSrc = FileManager.default.temporaryDirectory
+                                .appendingPathComponent(UUID().uuidString + "." + ext)
+                            if (try? data.write(to: tempSrc)) != nil {
+                                VideoTranscoder.shared.transcodedMP4URL(for: tempSrc, cacheKey: assetId) { mp4URL in
+                                    try? FileManager.default.removeItem(at: tempSrc)
+                                    if let mp4URL = mp4URL {
+                                        self.streamFileDownload(
+                                            connection: connection,
+                                            fileURL: mp4URL,
+                                            filename: "preview.mp4",
+                                            inline: true,
+                                            rangeHeader: headers["range"],
+                                            extraHeaders: extraHeaders
+                                        )
+                                    } else {
+                                        self.sendDataWithRangeSupport(
+                                            connection: connection,
+                                            data: data,
+                                            filename: filename,
+                                            mime: mime,
+                                            inline: true,
+                                            rangeHeader: headers["range"],
+                                            extraHeaders: extraHeaders
+                                        )
+                                    }
+                                }
+                                return
+                            }
+                        }
                         DispatchQueue.main.async {
                             self.appState?.transferCount += 1
                             self.appState?.lastActivityText = "Sent photo \(filename)"

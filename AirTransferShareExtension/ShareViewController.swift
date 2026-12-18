@@ -28,14 +28,14 @@ final class ShareViewController: UIViewController {
         statusLabel.numberOfLines = 0
 
         openAppButton.translatesAutoresizingMaskIntoConstraints = false
-        openAppButton.setTitle("Open AirTransfer to Save", for: .normal)
+        openAppButton.setTitle("Done", for: .normal)
         openAppButton.titleLabel?.font = .systemFont(ofSize: 15, weight: .bold)
         openAppButton.backgroundColor = UIColor.systemGreen
         openAppButton.setTitleColor(.white, for: .normal)
         openAppButton.layer.cornerRadius = 12
-        openAppButton.contentEdgeInsets = UIEdgeInsets(top: 12, left: 20, bottom: 12, right: 20)
+        openAppButton.contentEdgeInsets = UIEdgeInsets(top: 12, left: 28, bottom: 12, right: 28)
         openAppButton.isHidden = true
-        openAppButton.addTarget(self, action: #selector(openMainAppTapped), for: .touchUpInside)
+        openAppButton.addTarget(self, action: #selector(doneTapped), for: .touchUpInside)
 
         view.addSubview(spinner)
         view.addSubview(statusLabel)
@@ -161,9 +161,8 @@ final class ShareViewController: UIViewController {
                     ]
                 }
                 self.spinner.stopAnimating()
-                self.statusLabel.text = "Ready to save \(handoffPayloads.count) item(s). Tap below to open AirTransfer:"
+                self.statusLabel.text = "Queued \(handoffPayloads.count) item(s)!\nNow open the AirTransfer app to finish saving."
                 self.openAppButton.isHidden = false
-                self.tryOpenMainApp()
             } else if skippedLargeCount > 0 {
                 self.finish(message: "Large file (>35MB): Start AirTransfer server or use 'Open in AirTransfer'.")
             } else {
@@ -172,24 +171,8 @@ final class ShareViewController: UIViewController {
         }
     }
 
-    @objc private func openMainAppTapped() {
-        tryOpenMainApp()
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
-            self.extensionContext?.completeRequest(returningItems: [], completionHandler: nil)
-        }
-    }
-
-    private func tryOpenMainApp() {
-        guard let url = URL(string: "airtransfer://import-handoff") else { return }
-        var responder: UIResponder? = self
-        while let r = responder {
-            if let app = r as? UIApplication {
-                app.open(url, options: [:], completionHandler: nil)
-                return
-            }
-            responder = r.next
-        }
-        extensionContext?.open(url, completionHandler: nil)
+    @objc private func doneTapped() {
+        extensionContext?.completeRequest(returningItems: [], completionHandler: nil)
     }
 
     private func uploadToLocalServer(fileURL: URL, originalName: String, completion: @escaping (Bool) -> Void) {

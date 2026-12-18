@@ -250,8 +250,24 @@ struct FilesView: View {
             }
             .navigationTitle("Files")
             .sheet(item: $previewItem) { item in
-                QuickLookPreviewSheet(url: item.url)
-                    .ignoresSafeArea()
+                NavigationStack {
+                    QuickLookPreviewSheet(url: item.url)
+                        .ignoresSafeArea(edges: .bottom)
+                        .navigationTitle(item.url.lastPathComponent)
+                        .navigationBarTitleDisplayMode(.inline)
+                        .toolbar {
+                            ToolbarItem(placement: .topBarTrailing) {
+                                Button {
+                                    previewItem = nil
+                                } label: {
+                                    Image(systemName: "xmark.circle.fill")
+                                        .font(.title3)
+                                        .foregroundStyle(.secondary)
+                                }
+                            }
+                        }
+                }
+                .presentationDragIndicator(.visible)
             }
             .onAppear {
                 appState.syncIncomingShareExtensionFiles()
