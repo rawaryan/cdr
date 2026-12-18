@@ -24,9 +24,6 @@ targets:
       - path: AirShare
         excludes:
           - "**/.DS_Store"
-          - "Resources/**"
-    resources:
-      - path: AirShare/Resources/rocket.png
     dependencies:
       - target: AirTransferShareExtension
         embed: true
