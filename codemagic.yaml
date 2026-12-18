@@ -1,0 +1,36 @@
+workflows:
+  ios-sideload-ipa:
+    name: Build Unsigned IPA for Sideloading
+    max_build_duration: 30
+    instance_type: mac_mini_m2
+    environment:
+      xcode: latest
+    scripts:
+      - name: Install XcodeGen and generate Xcode project
+        script: |
+          if ! command -v xcodegen &> /dev/null; then
+            brew install xcodegen
+          fi
+          xcodegen generate
+      - name: Build unsigned iOS app
+        script: |
+          xcodebuild \
+            -project AirShare.xcodeproj \
+            -scheme AirShare \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build/DerivedData \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            ONLY_ACTIVE_ARCH=NO \
+            clean build
+      - name: Package IPA for Sideloadly / AltStore
+        script: |
+          mkdir -p build/Payload
+          cp -r build/DerivedData/Build/Products/Release-iphoneos/AirShare.app build/Payload/
+          cd build
+          zip -r -y AirShare.ipa Payload
+          ls -lh AirShare.ipa
+    artifacts:
+      - build/AirShare.ipa
