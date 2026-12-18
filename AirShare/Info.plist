@@ -6,6 +6,35 @@
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
 	<string>AirTransfer</string>
+	<key>CFBundleDocumentTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleTypeName</key>
+			<string>All Files</string>
+			<key>LSHandlerRank</key>
+			<string>Alternate</string>
+			<key>LSItemContentTypes</key>
+			<array>
+				<string>public.item</string>
+				<string>public.data</string>
+				<string>public.content</string>
+				<string>public.image</string>
+				<string>public.movie</string>
+				<string>public.audio</string>
+			</array>
+		</dict>
+	</array>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>com.airtransfer.local</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>airtransfer</string>
+			</array>
+		</dict>
+	</array>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -37,6 +66,8 @@
 	</array>
 	<key>NSContactsUsageDescription</key>
 	<string>AirTransfer lets you view, add, and edit your iPhone Contacts from your PC browser over local Wi-Fi.</string>
+	<key>NSFaceIDUsageDescription</key>
+	<string>AirTransfer uses Face ID to lock and protect your private files and local Wi-Fi server.</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>AirTransfer uses your local Wi-Fi network to host a private web dashboard so you can transfer files, photos, and text with your PC.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>

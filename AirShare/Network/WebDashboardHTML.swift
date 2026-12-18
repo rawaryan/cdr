@@ -1,33 +1,38 @@
 import Foundation
 
 enum WebDashboardHTML {
-    static let content: String = #"""
+    static var content: String {
+        template.replacingOccurrences(of: "{{LOGO_DATA_URI}}", with: RocketLogoAsset.dataURI)
+    }
+
+    private static let template: String = #"""
 <!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>AirTransfer — Local Wi-Fi</title>
+<link rel="icon" type="image/png" href="{{LOGO_DATA_URI}}">
 <style>
   :root {
     --bg: #070b10;
-    --surface: rgba(15, 22, 31, 0.80);
-    --surface-solid: #111922;
-    --surface-2: rgba(24, 35, 47, 0.82);
-    --border: rgba(255, 255, 255, 0.10);
-    --text: #eef4f8;
-    --muted: #9eb0c0;
+    --surface: rgba(16, 22, 30, 0.72);
+    --surface-solid: #111822;
+    --surface-2: rgba(26, 36, 48, 0.76);
+    --border: rgba(255, 255, 255, 0.14);
+    --text: #f3f7fa;
+    --muted: #b0c0cf;
     --accent: #10d484;
     --accent-2: #06b6d4;
-    --accent-dim: rgba(16, 212, 132, 0.16);
+    --accent-dim: rgba(16, 212, 132, 0.18);
     --danger: #ef4444;
-    --radius: 16px;
+    --radius: 18px;
   }
   * { box-sizing: border-box; margin: 0; padding: 0; }
   body {
-    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, Inter, sans-serif;
-    background: radial-gradient(circle at top right, rgba(16, 212, 132, 0.12), transparent 45%),
-                radial-gradient(circle at bottom left, rgba(6, 182, 212, 0.10), transparent 45%),
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Segoe UI", Roboto, Inter, sans-serif;
+    background: radial-gradient(circle at top right, rgba(16, 212, 132, 0.14), transparent 45%),
+                radial-gradient(circle at bottom left, rgba(6, 182, 212, 0.12), transparent 45%),
                 var(--bg);
     color: var(--text);
     min-height: 100vh;
@@ -35,6 +40,7 @@ enum WebDashboardHTML {
     flex-direction: column;
     position: relative;
     overflow-x: hidden;
+    -webkit-font-smoothing: antialiased;
   }
   .bg-layer {
     position: fixed;
@@ -42,25 +48,25 @@ enum WebDashboardHTML {
     background-size: cover;
     background-position: center;
     opacity: 0;
-    transition: opacity 1.6s ease-in-out;
+    transition: opacity 1.5s ease-in-out;
     z-index: -2;
     pointer-events: none;
   }
-  .bg-layer.visible { opacity: 0.34; }
+  .bg-layer.visible { opacity: 0.74; }
   .bg-scrim {
     position: fixed;
     inset: 0;
-    background: linear-gradient(180deg, rgba(7, 11, 16, 0.65) 0%, rgba(7, 11, 16, 0.86) 100%);
+    background: linear-gradient(180deg, rgba(7, 11, 16, 0.28) 0%, rgba(7, 11, 16, 0.56) 100%);
     z-index: -1;
     pointer-events: none;
   }
 
   header {
-    background: rgba(11, 17, 24, 0.78);
-    backdrop-filter: blur(20px);
-    -webkit-backdrop-filter: blur(20px);
+    background: rgba(12, 18, 26, 0.68);
+    backdrop-filter: blur(26px) saturate(170%);
+    -webkit-backdrop-filter: blur(26px) saturate(170%);
     border-bottom: 1px solid var(--border);
-    padding: 13px 22px;
+    padding: 12px 24px;
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -71,36 +77,43 @@ enum WebDashboardHTML {
     z-index: 20;
   }
   .brand { display: flex; align-items: center; gap: 12px; }
-  .logo-img {
+  .logo-wrap {
     width: 42px; height: 42px; border-radius: 12px;
-    object-fit: cover;
-    background: linear-gradient(135deg, rgba(16,212,132,0.22), rgba(6,182,212,0.22));
-    border: 1px solid rgba(255,255,255,0.16);
-    box-shadow: 0 6px 20px rgba(16, 212, 132, 0.25);
+    background: #ffffff;
+    display: grid; place-items: center;
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.28);
+    flex-shrink: 0;
+    padding: 6px;
   }
+  .logo-wrap img { width: 100%; height: 100%; object-fit: contain; }
   .brand-title { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
   .brand h1 {
-    font-size: 19px; font-weight: 800; letter-spacing: -0.3px;
-    background: linear-gradient(90deg, #ffffff, #a7f3d0);
-    -webkit-background-clip: text;
-    -webkit-text-fill-color: transparent;
+    font-size: 19px; font-weight: 700; letter-spacing: -0.35px; color: #ffffff;
   }
   .brand-badge {
-    font-size: 10px; font-weight: 700;
-    padding: 2px 7px; border-radius: 6px;
+    font-size: 11px; font-weight: 700;
+    padding: 2px 8px; border-radius: 999px;
     background: var(--accent-dim); color: var(--accent);
-    border: 1px solid rgba(16, 212, 132, 0.35);
+    border: 1px solid rgba(16, 212, 132, 0.38);
   }
   .brand small { color: var(--muted); font-size: 12px; display: block; margin-top: 2px; }
+
   .device-pills { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
   .pill {
-    background: var(--surface-2);
+    background: rgba(255, 255, 255, 0.08);
+    backdrop-filter: blur(12px);
     border: 1px solid var(--border);
     padding: 6px 12px;
     border-radius: 999px;
     font-size: 12px;
-    color: var(--muted);
+    font-weight: 500;
+    color: var(--text);
     display: inline-flex; align-items: center; gap: 6px;
+  }
+  .pill-wifi {
+    background: rgba(16, 212, 132, 0.16);
+    border-color: rgba(16, 212, 132, 0.36);
+    color: #a7f3d0;
   }
   .dot {
     width: 8px; height: 8px; border-radius: 50%;
@@ -113,48 +126,58 @@ enum WebDashboardHTML {
     max-width: 1200px;
     width: 100%;
     margin: 0 auto;
-    padding: 20px 18px 48px;
+    padding: 22px 18px 48px;
     flex: 1;
   }
-  .tabs { display: flex; gap: 8px; margin-bottom: 18px; flex-wrap: wrap; }
-  .tab {
-    background: var(--surface);
-    backdrop-filter: blur(12px);
+  .tabs {
+    display: inline-flex;
+    gap: 6px;
+    margin-bottom: 18px;
+    flex-wrap: wrap;
+    background: rgba(16, 22, 30, 0.68);
+    backdrop-filter: blur(20px);
+    padding: 5px;
+    border-radius: 14px;
     border: 1px solid var(--border);
+  }
+  .tab {
+    background: transparent;
+    border: none;
     color: var(--muted);
-    padding: 10px 16px;
-    border-radius: 11px;
+    padding: 9px 16px;
+    border-radius: 10px;
     cursor: pointer;
     font-weight: 600;
-    font-size: 14px;
+    font-size: 13.5px;
     transition: all .15s ease;
   }
-  .tab:hover { color: var(--text); border-color: rgba(255,255,255,0.2); }
+  .tab:hover { color: #ffffff; }
   .tab.active {
-    background: var(--accent-dim);
-    border-color: var(--accent);
-    color: var(--accent);
+    background: rgba(255, 255, 255, 0.14);
+    color: #ffffff;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.25);
   }
   .panel { display: none; }
   .panel.active { display: block; }
 
   .card {
     background: var(--surface);
-    backdrop-filter: blur(16px);
-    -webkit-backdrop-filter: blur(16px);
+    backdrop-filter: blur(24px) saturate(160%);
+    -webkit-backdrop-filter: blur(24px) saturate(160%);
     border: 1px solid var(--border);
     border-radius: var(--radius);
-    padding: 18px;
+    padding: 20px;
     margin-bottom: 16px;
+    box-shadow: 0 14px 36px rgba(0, 0, 0, 0.26);
   }
   .dropzone {
-    border: 2px dashed rgba(255,255,255,0.18);
+    border: 2px dashed rgba(255,255,255,0.22);
     border-radius: 14px;
     padding: 28px 18px;
     text-align: center;
     cursor: pointer;
     transition: all .15s ease;
-    background: rgba(24, 35, 47, 0.45);
+    background: rgba(255, 255, 255, 0.04);
   }
   .dropzone:hover, .dropzone.dragover {
     border-color: var(--accent);
@@ -168,7 +191,7 @@ enum WebDashboardHTML {
     color: #032014;
     border: none;
     padding: 8px 14px;
-    border-radius: 9px;
+    border-radius: 10px;
     font-weight: 700;
     font-size: 13px;
     cursor: pointer;
@@ -179,34 +202,30 @@ enum WebDashboardHTML {
   .btn:hover { filter: brightness(1.08); }
   .btn:active { transform: scale(0.97); }
   .btn-secondary {
-    background: var(--surface-2);
-    color: var(--text);
+    background: rgba(255, 255, 255, 0.10);
+    color: #ffffff;
     border: 1px solid var(--border);
   }
   .btn-copied {
-    background: rgba(16, 212, 132, 0.22) !important;
-    color: #34d399 !important;
+    background: rgba(16, 212, 132, 0.24) !important;
+    color: #6ee7b7 !important;
     border: 1px solid var(--accent) !important;
   }
   .btn-danger {
-    background: rgba(239, 68, 68, 0.16);
-    color: #fca5a5;
-    border: 1px solid rgba(239, 68, 68, 0.38);
+    background: rgba(239, 68, 68, 0.18);
+    color: #fecaca;
+    border: 1px solid rgba(239, 68, 68, 0.40);
   }
 
   .toolbar {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 12px;
-    margin-bottom: 14px;
-    flex-wrap: wrap;
+    display: flex; justify-content: space-between; align-items: center;
+    gap: 12px; margin-bottom: 14px; flex-wrap: wrap;
   }
   input[type="text"], input[type="email"], select, textarea {
-    background: var(--surface-2);
+    background: rgba(12, 18, 26, 0.65);
     border: 1px solid var(--border);
     color: var(--text);
-    border-radius: 9px;
+    border-radius: 10px;
     padding: 9px 12px;
     font-size: 13px;
     outline: none;
@@ -215,8 +234,8 @@ enum WebDashboardHTML {
 
   .cat-bar { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; align-items: center; }
   .cat-pill {
-    background: var(--surface-2); border: 1px solid var(--border); color: var(--muted);
-    padding: 6px 13px; border-radius: 999px; font-size: 12px; font-weight: 600; cursor: pointer;
+    background: rgba(255, 255, 255, 0.08); border: 1px solid var(--border); color: var(--muted);
+    padding: 6px 14px; border-radius: 999px; font-size: 12px; font-weight: 600; cursor: pointer;
   }
   .cat-pill.active { background: var(--accent-dim); border-color: var(--accent); color: var(--accent); }
 
@@ -230,7 +249,7 @@ enum WebDashboardHTML {
   .file-badge {
     width: 44px; height: 44px; border-radius: 10px;
     display: grid; place-items: center; font-size: 11px; font-weight: 800;
-    flex-shrink: 0; overflow: hidden; background: rgba(255,255,255,0.06);
+    flex-shrink: 0; overflow: hidden; background: rgba(255,255,255,0.08);
     border: 1px solid var(--border);
   }
   .file-badge img { width: 100%; height: 100%; object-fit: cover; }
@@ -248,28 +267,35 @@ enum WebDashboardHTML {
   .file-actions { display: flex; gap: 8px; flex-shrink: 0; flex-wrap: wrap; }
 
   .progress-wrap { margin-top: 12px; display: none; }
-  .progress-bar { height: 8px; background: var(--surface-2); border-radius: 999px; overflow: hidden; margin-top: 6px; }
+  .progress-bar { height: 8px; background: rgba(255,255,255,0.1); border-radius: 999px; overflow: hidden; margin-top: 6px; }
   .progress-fill {
     height: 100%; width: 0%;
     background: linear-gradient(90deg, var(--accent), var(--accent-2));
     transition: width .12s linear;
   }
 
-  .photo-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+  .photo-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(156px, 1fr)); gap: 12px; }
   .photo-card {
-    background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px;
-    overflow: hidden; position: relative; aspect-ratio: 1 / 1;
+    background: var(--surface-2); border: 1px solid var(--border); border-radius: 13px;
+    overflow: hidden; position: relative; aspect-ratio: 1 / 1; cursor: pointer;
+    transition: transform .15s ease;
   }
+  .photo-card:hover { transform: translateY(-2px); }
   .photo-card img { width: 100%; height: 100%; object-fit: cover; display: block; }
   .photo-badge {
     position: absolute; bottom: 8px; left: 8px; background: rgba(0,0,0,0.75);
     color: #fff; font-size: 11px; padding: 3px 7px; border-radius: 6px;
   }
-  .photo-dl {
-    position: absolute; top: 8px; right: 8px; background: rgba(11, 17, 22, 0.85);
-    color: var(--accent); border: 1px solid var(--border); border-radius: 8px;
-    padding: 4px 9px; font-size: 11px; font-weight: 700; text-decoration: none;
+  .photo-actions {
+    position: absolute; top: 8px; right: 8px; display: flex; gap: 5px;
   }
+  .photo-pill {
+    background: rgba(11, 17, 22, 0.85); color: #fff;
+    border: 1px solid var(--border); border-radius: 8px;
+    padding: 4px 8px; font-size: 11px; font-weight: 700; text-decoration: none;
+    cursor: pointer;
+  }
+  .photo-pill.save { color: var(--accent); }
 
   .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
   .drop-item {
@@ -281,10 +307,27 @@ enum WebDashboardHTML {
   .contact-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
   .contact-card {
     background: var(--surface-2); border: 1px solid var(--border);
-    border-radius: 12px; padding: 14px; display: flex; flex-direction: column; gap: 6px;
+    border-radius: 13px; padding: 14px; display: flex; flex-direction: column; gap: 6px;
   }
   .contact-name { font-weight: 700; font-size: 15px; }
   .contact-detail { font-size: 12px; color: var(--muted); word-break: break-all; }
+
+  .about-hero {
+    display: flex; align-items: center; gap: 18px; flex-wrap: wrap; margin-bottom: 18px;
+  }
+  .about-logo {
+    width: 72px; height: 72px; border-radius: 18px; background: #ffffff;
+    padding: 12px; display: grid; place-items: center;
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.3);
+  }
+  .about-logo img { width: 100%; height: 100%; object-fit: contain; }
+  .about-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-top: 16px; }
+  .about-tile {
+    background: rgba(255,255,255,0.05); border: 1px solid var(--border);
+    border-radius: 12px; padding: 14px;
+  }
+  .about-tile h4 { font-size: 14px; margin-bottom: 4px; color: #fff; }
+  .about-tile p { font-size: 12.5px; color: var(--muted); line-height: 1.5; }
 
   .empty { text-align: center; padding: 36px 16px; color: var(--muted); font-size: 14px; }
   .toast {
@@ -294,29 +337,31 @@ enum WebDashboardHTML {
     box-shadow: 0 12px 30px rgba(0,0,0,0.4);
   }
   .modal-bg {
-    position: fixed; inset: 0; background: rgba(0,0,0,0.78); backdrop-filter: blur(8px);
+    position: fixed; inset: 0; background: rgba(0,0,0,0.82); backdrop-filter: blur(10px);
     display: none; align-items: center; justify-content: center; padding: 16px; z-index: 50;
   }
   .modal-box {
-    background: var(--surface-solid); border: 1px solid var(--border); border-radius: 16px;
-    max-width: 860px; width: 100%; max-height: 90vh; display: flex; flex-direction: column; overflow: hidden;
+    background: var(--surface-solid); border: 1px solid var(--border); border-radius: 18px;
+    max-width: 900px; width: 100%; max-height: 90vh; display: flex; flex-direction: column; overflow: hidden;
   }
   .modal-head {
     padding: 14px 18px; border-bottom: 1px solid var(--border);
     display: flex; justify-content: space-between; align-items: center; gap: 12px;
   }
   .modal-body { padding: 16px; overflow: auto; }
-  .modal-body img, .modal-body video { max-width: 100%; max-height: 70vh; border-radius: 10px; display: block; margin: auto; }
+  .modal-body img, .modal-body video { max-width: 100%; max-height: 72vh; border-radius: 10px; display: block; margin: auto; }
   .modal-body iframe { width: 100%; height: 68vh; border: none; border-radius: 8px; background: #fff; }
   .form-stack { display: flex; flex-direction: column; gap: 10px; }
 
-  @media (max-width: 680px) {
+  @media (max-width: 720px) {
     header { padding: 12px 14px; }
     .layout { padding: 14px 12px 36px; }
+    .tabs { width: 100%; justify-content: space-between; }
+    .tab { flex: 1; text-align: center; padding: 8px 10px; font-size: 12.5px; }
     .file-row { flex-direction: column; align-items: stretch; }
     .file-actions { justify-content: flex-end; }
     .toolbar > div { width: 100%; }
-    .photo-grid { grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 8px; }
+    .photo-grid { grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 8px; }
   }
 </style>
 </head>
@@ -327,7 +372,9 @@ enum WebDashboardHTML {
 
 <header>
   <div class="brand">
-    <img class="logo-img" src="/api/logo" alt="AirTransfer" onerror="this.style.display='none'">
+    <div class="logo-wrap">
+      <img src="{{LOGO_DATA_URI}}" alt="AirTransfer">
+    </div>
     <div>
       <div class="brand-title">
         <h1>AirTransfer</h1>
@@ -337,6 +384,12 @@ enum WebDashboardHTML {
     </div>
   </div>
   <div class="device-pills">
+    <span class="pill pill-wifi">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M1.42 9a16 16 0 0 1 21.16 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><line x1="12" y1="20" x2="12.01" y2="20"/>
+      </svg>
+      Local Wi-Fi Mode
+    </span>
     <span class="pill"><span id="liveDot" class="dot"></span> <span id="liveLabel">Live Sync</span></span>
     <span class="pill" id="batteryPill">Battery: --</span>
     <span class="pill" id="storagePill">Free: --</span>
@@ -349,6 +402,7 @@ enum WebDashboardHTML {
     <button class="tab" onclick="switchTab('photos', this)">Photos &amp; Videos</button>
     <button class="tab" onclick="switchTab('contacts', this)">Contacts</button>
     <button class="tab" onclick="switchTab('drop', this)">Clipboard &amp; Drop</button>
+    <button class="tab" onclick="switchTab('about', this)">About</button>
   </div>
 
   <!-- FILES PANEL -->
@@ -386,7 +440,7 @@ enum WebDashboardHTML {
         </div>
       </div>
       <div id="cleanProgressWrap" class="progress-wrap" style="margin-bottom:12px;">
-        <div style="display:flex;justify-content:space-between;font-size:12px;color:#fca5a5;">
+        <div style="display:flex;justify-content:space-between;font-size:12px;color:#fecaca;">
           <span>Cleaning files...</span>
           <span id="cleanPct">0%</span>
         </div>
@@ -404,7 +458,7 @@ enum WebDashboardHTML {
       <div class="toolbar">
         <div>
           <h3 style="font-size:16px;">iPhone Photo Library <span id="photoTotal" style="color:var(--muted);font-weight:500;font-size:13px;"></span></h3>
-          <small style="color:var(--muted)">Browse by album or category and save full-resolution originals</small>
+          <small style="color:var(--muted)">Click any photo or video to preview, or tap Save for full resolution</small>
         </div>
         <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
           <select id="albumSelect" onchange="onAlbumChange()">
@@ -467,6 +521,41 @@ enum WebDashboardHTML {
       </div>
     </div>
   </div>
+
+  <!-- ABOUT PANEL -->
+  <div id="panel-about" class="panel">
+    <div class="card">
+      <div class="about-hero">
+        <div class="about-logo">
+          <img src="{{LOGO_DATA_URI}}" alt="AirTransfer">
+        </div>
+        <div>
+          <h2 style="font-size:22px;font-weight:800;letter-spacing:-0.4px;">AirTransfer</h2>
+          <p style="color:var(--muted);font-size:14px;margin-top:3px;">Developed by <strong style="color:#fff;">Bearfly Company</strong></p>
+          <div style="margin-top:10px;">
+            <a class="btn" href="https://airtransfer.in" target="_blank" rel="noopener">Visit airtransfer.in</a>
+          </div>
+        </div>
+      </div>
+      <p style="color:var(--muted);font-size:14px;line-height:1.6;">
+        AirTransfer is a private, high-speed local Wi-Fi bridge built by Bearfly Company. Share files, browse iPhone Photo albums, manage contacts, and sync your clipboard directly with any desktop or mobile browser — with zero cloud uploads, zero cables, and complete privacy on your own network.
+      </p>
+      <div class="about-grid">
+        <div class="about-tile">
+          <h4>Zero-Lag Local Wi-Fi</h4>
+          <p>Transfers happen directly between your iPhone and PC over your local router at full Wi-Fi speed.</p>
+        </div>
+        <div class="about-tile">
+          <h4>Private &amp; Secure</h4>
+          <p>Protected by optional Username/Password and Crypto Token links so only authorized devices connect.</p>
+        </div>
+        <div class="about-tile">
+          <h4>Bearfly Company</h4>
+          <p>Official product website: <a href="https://airtransfer.in" target="_blank" rel="noopener" style="color:var(--accent);text-decoration:none;">airtransfer.in</a></p>
+        </div>
+      </div>
+    </div>
+  </div>
 </div>
 
 <!-- PREVIEW MODAL -->
@@ -516,21 +605,20 @@ let contactsLoadedOnce = false;
 let currentAlbumId = 'all';
 let currentPhotoCategory = 'all';
 
-// Continuous Unsplash Background with automatic offline fallback
 const unsplashUrls = [
-  'https://images.unsplash.com/photo-1518709268805-4e9042af9f23?auto=format&fit=crop&w=1600&q=75',
-  'https://images.unsplash.com/photo-1451187580459-43490279c0fa?auto=format&fit=crop&w=1600&q=75',
-  'https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=1600&q=75',
-  'https://images.unsplash.com/photo-1470071459604-3b5ec3a7fe05?auto=format&fit=crop&w=1600&q=75',
-  'https://images.unsplash.com/photo-1534796636912-3b95b3ab5986?auto=format&fit=crop&w=1600&q=75',
-  'https://images.unsplash.com/photo-1519681393784-d120267933ba?auto=format&fit=crop&w=1600&q=75'
+  'https://images.unsplash.com/photo-1518709268805-4e9042af9f23?auto=format&fit=crop&w=1800&q=80',
+  'https://images.unsplash.com/photo-1451187580459-43490279c0fa?auto=format&fit=crop&w=1800&q=80',
+  'https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=1800&q=80',
+  'https://images.unsplash.com/photo-1470071459604-3b5ec3a7fe05?auto=format&fit=crop&w=1800&q=80',
+  'https://images.unsplash.com/photo-1534796636912-3b95b3ab5986?auto=format&fit=crop&w=1800&q=80',
+  'https://images.unsplash.com/photo-1519681393784-d120267933ba?auto=format&fit=crop&w=1800&q=80'
 ];
 let bgIdx = 0;
 let activeBg = 'bgA';
 
 function rotateBackground() {
   if (!navigator.onLine) return;
-  const url = unsplashUrls[bgIdx % unsplashUrls.length] + '&t=' + Math.floor(Date.now() / 60000);
+  const url = unsplashUrls[bgIdx % unsplashUrls.length];
   bgIdx++;
   const img = new Image();
   img.onload = () => {
@@ -545,7 +633,7 @@ function rotateBackground() {
   img.src = url;
 }
 rotateBackground();
-setInterval(rotateBackground, 25000);
+setInterval(rotateBackground, 22000);
 
 function showToast(msg) {
   const t = document.getElementById('toast');
@@ -690,6 +778,21 @@ function openPreview(encodedPath, category) {
   document.getElementById('previewModal').style.display = 'flex';
 }
 
+function openPhotoPreview(encodedId, encodedFilename, isVideo) {
+  const name = decodeURIComponent(encodedFilename);
+  const fullUrl = `/photo/${encodedId}/${encodedFilename}`;
+  document.getElementById('previewTitle').textContent = name;
+  document.getElementById('previewDownload').href = fullUrl;
+
+  const body = document.getElementById('previewBody');
+  if (isVideo) {
+    body.innerHTML = `<video src="${fullUrl}" controls autoplay></video>`;
+  } else {
+    body.innerHTML = `<img src="${fullUrl}" alt="${escapeHtml(name)}">`;
+  }
+  document.getElementById('previewModal').style.display = 'flex';
+}
+
 function closePreview() {
   document.getElementById('previewModal').style.display = 'none';
   document.getElementById('previewBody').innerHTML = '';
@@ -830,10 +933,19 @@ async function loadPhotos(reset) {
     data.items.forEach(item => {
       const card = document.createElement('div');
       card.className = 'photo-card';
-      const dlUrl = `/photo/${encodeURIComponent(item.id)}/${encodeURIComponent(item.filename)}`;
+      const encId = encodeURIComponent(item.id);
+      const encName = encodeURIComponent(item.filename);
+      const dlUrl = `/photo/${encId}/${encName}`;
+      card.onclick = (e) => {
+        if (e.target.closest('a')) return;
+        openPhotoPreview(encId, encName, item.isVideo);
+      };
       card.innerHTML = `
-        <img loading="lazy" src="/api/photo/thumb?id=${encodeURIComponent(item.id)}" alt="${escapeHtml(item.filename)}">
-        <a class="photo-dl" href="${dlUrl}">Save</a>
+        <img loading="lazy" src="/api/photo/thumb?id=${encId}" alt="${escapeHtml(item.filename)}">
+        <div class="photo-actions">
+          <button type="button" class="photo-pill">Preview</button>
+          <a class="photo-pill save" href="${dlUrl}">Save</a>
+        </div>
         ${item.isVideo ? `<span class="photo-badge">VIDEO ${escapeHtml(item.duration)}</span>` : ''}
       `;
       grid.appendChild(card);
@@ -845,7 +957,6 @@ async function loadPhotos(reset) {
   }
 }
 
-// CONTACTS
 async function loadContacts() {
   const grid = document.getElementById('contactGrid');
   grid.innerHTML = '<div class="empty">Loading Contacts (allow permission on iPhone if prompted)...</div>';
@@ -943,7 +1054,6 @@ async function deleteContact(encodedId) {
   loadContacts();
 }
 
-// CLIPBOARD & DROP
 async function readClipboard() {
   const res = await fetch('/api/clipboard');
   const data = await res.json();

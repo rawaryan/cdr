@@ -12,7 +12,7 @@ struct DashboardView: View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 16) {
-                    brandHeaderCard
+                    premiumHeader
                     statusCard
                     connectionCard
                     securityBadges
@@ -20,47 +20,21 @@ struct DashboardView: View {
                 }
                 .padding()
             }
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .principal) {
-                    HStack(spacing: 8) {
-                        Image("RocketLogo")
-                            .resizable()
-                            .renderingMode(.template)
-                            .foregroundStyle(.white)
-                            .scaledToFit()
-                            .frame(width: 22, height: 22)
-                        Text("AirTransfer")
-                            .font(.headline.bold())
-                    }
-                }
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button {
-                        appState.refreshNetworkInfo()
-                    } label: {
-                        Image(systemName: "arrow.clockwise")
-                    }
-                }
-            }
+            .toolbar(.hidden, for: .navigationBar)
         }
     }
 
-    private var brandHeaderCard: some View {
+    private var premiumHeader: some View {
         HStack(spacing: 14) {
             ZStack {
-                RoundedRectangle(cornerRadius: 14)
-                    .fill(
-                        LinearGradient(
-                            colors: [Color.accentColor, Color.teal],
-                            startPoint: .topLeading,
-                            endPoint: .bottomTrailing
-                        )
-                    )
+                RoundedRectangle(cornerRadius: 15, style: .continuous)
+                    .fill(Color.white)
                     .frame(width: 52, height: 52)
+                    .shadow(color: Color.black.opacity(0.18), radius: 8, x: 0, y: 4)
                 Image("RocketLogo")
                     .resizable()
                     .renderingMode(.template)
-                    .foregroundStyle(.white)
+                    .foregroundStyle(Color(red: 0.04, green: 0.55, blue: 0.42))
                     .scaledToFit()
                     .frame(width: 30, height: 30)
             }
@@ -68,7 +42,7 @@ struct DashboardView: View {
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 8) {
                     Text("AirTransfer")
-                        .font(.title3.bold())
+                        .font(.title2.bold())
                     Text("v\(appState.appVersion)")
                         .font(.caption2.bold())
                         .padding(.horizontal, 8)
@@ -76,14 +50,23 @@ struct DashboardView: View {
                         .background(Color.accentColor.opacity(0.18), in: Capsule())
                         .foregroundStyle(Color.accentColor)
                 }
-                Text("Local Wi-Fi High-Speed Bridge")
+                Text("Local Wi-Fi Mode • Bearfly Company")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
+
             Spacer()
+
+            Button {
+                appState.refreshNetworkInfo()
+            } label: {
+                Image(systemName: "arrow.clockwise")
+                    .font(.body.weight(.semibold))
+                    .frame(width: 38, height: 38)
+                    .background(.ultraThinMaterial, in: Circle())
+            }
         }
-        .padding()
-        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 16))
+        .padding(.top, 4)
     }
 
     private var statusCard: some View {
@@ -92,8 +75,8 @@ struct DashboardView: View {
                 Circle()
                     .fill(appState.isServerRunning ? Color.green.opacity(0.18) : Color.gray.opacity(0.18))
                     .frame(width: 48, height: 48)
-                Image(systemName: appState.isServerRunning ? "antenna.radiowaves.left.and.right" : "wifi.slash")
-                    .font(.title3)
+                Image(systemName: appState.isServerRunning ? "wifi" : "wifi.slash")
+                    .font(.title3.weight(.semibold))
                     .foregroundStyle(appState.isServerRunning ? .green : .secondary)
             }
 
@@ -116,7 +99,7 @@ struct DashboardView: View {
             .tint(appState.isServerRunning ? .red : .green)
         }
         .padding()
-        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 16))
+        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
     }
 
     private var connectionCard: some View {
@@ -137,7 +120,7 @@ struct DashboardView: View {
                     .scaledToFit()
                     .frame(width: 145, height: 145)
                     .padding(10)
-                    .background(Color.white, in: RoundedRectangle(cornerRadius: 12))
+                    .background(Color.white, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
             }
 
             Button {
@@ -154,7 +137,7 @@ struct DashboardView: View {
         }
         .frame(maxWidth: .infinity)
         .padding()
-        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 16))
+        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
     }
 
     private var securityBadges: some View {
@@ -176,7 +159,7 @@ struct DashboardView: View {
             .padding(.vertical, 6)
             .frame(maxWidth: .infinity)
             .background(active ? Color.accentColor.opacity(0.15) : Color.secondary.opacity(0.12),
-                        in: RoundedRectangle(cornerRadius: 10))
+                        in: RoundedRectangle(cornerRadius: 10, style: .continuous))
             .foregroundStyle(active ? Color.accentColor : .secondary)
     }
 
@@ -197,7 +180,7 @@ struct DashboardView: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding()
-        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 16))
+        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
     }
 
     private func statBox(title: String, value: String) -> some View {
@@ -210,7 +193,7 @@ struct DashboardView: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(12)
-        .background(Color.secondary.opacity(0.1), in: RoundedRectangle(cornerRadius: 12))
+        .background(Color.secondary.opacity(0.1), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
     }
 
     private func generateQRCode(from string: String) -> UIImage? {
