@@ -4,7 +4,9 @@ import UIKit
 
 final class LocalHTTPServer {
     private var listener: NWListener?
-    private let queue = DispatchQueue(label: "com.airshare.httpserver", qos: .userInitiated)
+    private let queue = DispatchQueue(label: "com.airshare.httpserver", qos: .userInitiated, attributes: .concurrent)
+    private let sseQueue = DispatchQueue(label: "com.airshare.sse")
+    private var sseClients: [NWConnection] = []
     private weak var appState: AppState?
     let port: UInt16
 
@@ -47,27 +49,44 @@ final class LocalHTTPServer {
     func stop() {
         listener?.cancel()
         listener = nil
+        sseQueue.sync {
+            for client in sseClients {
+                client.cancel()
+            }
+            sseClients.removeAll()
+        }
         DispatchQueue.main.async {
             self.appState?.isServerRunning = false
         }
     }
 
-    private func handleConnection(_ connection: NWConnection) {
-        connection.start(queue: queue)
-        receiveRequest(on: connection, buffer: Data(), expectedBodyLength: nil, headerEndIndex: nil)
+    func broadcastEvent(_ event: String, data: String = "refresh") {
+        let message = Data("event: \(event)\ndata: \(data)\n\n".utf8)
+        sseQueue.async {
+            var active: [NWConnection] = []
+            for client in self.sseClients {
+                if client.state == .ready {
+                    client.send(content: message, completion: .contentProcessed { _ in })
+                    active.append(client)
+                } else {
+                    client.cancel()
+                }
+            }
+            self.sseClients = active
+        }
     }
 
-    private func receiveRequest(
-        on connection: NWConnection,
-        buffer: Data,
-        expectedBodyLength: Int?,
-        headerEndIndex: Int?
-    ) {
+    // MARK: - Connection & Streaming Request Parser
+
+    private func handleConnection(_ connection: NWConnection) {
+        connection.start(queue: queue)
+        receiveHeaders(on: connection, buffer: Data())
+    }
+
+    private func receiveHeaders(on connection: NWConnection, buffer: Data) {
         connection.receive(minimumIncompleteLength: 1, maximumLength: 65536) { [weak self] data, _, isComplete, error in
-            guard let self = self else { return }
-            if let error = error {
+            guard let self = self, error == nil else {
                 connection.cancel()
-                _ = error
                 return
             }
 
@@ -76,48 +95,23 @@ final class LocalHTTPServer {
                 acc.append(data)
             }
 
-            var hEnd = headerEndIndex
-            var bodyLen = expectedBodyLength
-
-            if hEnd == nil, let range = acc.range(of: Data("\r\n\r\n".utf8)) {
-                hEnd = range.upperBound
+            if let range = acc.range(of: Data("\r\n\r\n".utf8)) {
                 let headerData = acc.subdata(in: 0..<range.lowerBound)
-                if let headerStr = String(data: headerData, encoding: .utf8) {
-                    bodyLen = self.parseContentLength(from: headerStr)
-                } else {
-                    bodyLen = 0
-                }
+                let initialBody = acc.subdata(in: range.upperBound..<acc.count)
+                self.handleParsedHeaders(headerData: headerData, initialBody: initialBody, connection: connection)
+                return
             }
 
-            if let hEnd = hEnd, let bodyLen = bodyLen {
-                let currentBodyCount = acc.count - hEnd
-                if currentBodyCount >= bodyLen || isComplete {
-                    let headerData = acc.subdata(in: 0..<hEnd)
-                    let bodyEnd = min(acc.count, hEnd + bodyLen)
-                    let bodyData = acc.subdata(in: hEnd..<bodyEnd)
-                    self.processHTTPRequest(headerData: headerData, bodyData: bodyData, connection: connection)
-                    return
-                }
-            } else if isComplete {
+            if isComplete || acc.count > 65536 {
                 connection.cancel()
                 return
             }
 
-            self.receiveRequest(on: connection, buffer: acc, expectedBodyLength: bodyLen, headerEndIndex: hEnd)
+            self.receiveHeaders(on: connection, buffer: acc)
         }
     }
 
-    private func parseContentLength(from header: String) -> Int {
-        for line in header.components(separatedBy: "\r\n") {
-            let parts = line.split(separator: ":", maxSplits: 1)
-            if parts.count == 2 && parts[0].trimmingCharacters(in: .whitespaces).lowercased() == "content-length" {
-                return Int(parts[1].trimmingCharacters(in: .whitespaces)) ?? 0
-            }
-        }
-        return 0
-    }
-
-    private func processHTTPRequest(headerData: Data, bodyData: Data, connection: NWConnection) {
+    private func handleParsedHeaders(headerData: Data, initialBody: Data, connection: NWConnection) {
         guard let headerString = String(data: headerData, encoding: .utf8) else {
             sendResponse(connection: connection, status: "400 Bad Request", contentType: "text/plain", body: Data("Bad Request".utf8))
             return
@@ -146,8 +140,14 @@ final class LocalHTTPServer {
             }
         }
 
-        DispatchQueue.main.async {
-            self.appState?.lastActivityText = "\(method) \(path)"
+        var headers: [String: String] = [:]
+        for line in lines.dropFirst() {
+            let kv = line.split(separator: ":", maxSplits: 1)
+            if kv.count == 2 {
+                let k = kv[0].trimmingCharacters(in: .whitespaces).lowercased()
+                let v = kv[1].trimmingCharacters(in: .whitespaces)
+                headers[k] = v
+            }
         }
 
         if method == "OPTIONS" {
@@ -155,19 +155,296 @@ final class LocalHTTPServer {
             return
         }
 
-        route(method: method, path: path, query: query, body: bodyData, connection: connection)
+        // Auth check before reading large bodies
+        let authResult = checkAuthorization(headers: headers, query: query)
+        switch authResult {
+        case .allowed(let setCookieToken):
+            let extraHeaders = setCookieToken.map {
+                ["Set-Cookie": "airshare_token=\($0); Path=/; HttpOnly; SameSite=Lax"]
+            } ?? [:]
+
+            let contentLength = Int(headers["content-length"] ?? "0") ?? 0
+
+            // Stream large uploads directly to disk without buffering in RAM
+            if method == "POST" && path == "/api/upload" {
+                streamUploadToDisk(
+                    connection: connection,
+                    initialBody: initialBody,
+                    contentLength: contentLength,
+                    query: query,
+                    extraHeaders: extraHeaders
+                )
+                return
+            }
+
+            if initialBody.count >= contentLength {
+                let body = contentLength > 0 ? initialBody.prefix(contentLength) : Data()
+                route(method: method, path: path, query: query, body: Data(body), extraHeaders: extraHeaders, connection: connection)
+            } else {
+                receiveRemainingBody(
+                    on: connection,
+                    accumulated: initialBody,
+                    expectedLength: contentLength
+                ) { fullBody in
+                    self.route(method: method, path: path, query: query, body: fullBody, extraHeaders: extraHeaders, connection: connection)
+                }
+            }
+
+        case .unauthorizedBasic:
+            sendResponse(
+                connection: connection,
+                status: "401 Unauthorized",
+                contentType: "text/html; charset=utf-8",
+                extraHeaders: ["WWW-Authenticate": "Basic realm=\"AirShare\""],
+                body: Data("<h2>401 Unauthorized</h2><p>Username and password required.</p>".utf8)
+            )
+
+        case .forbiddenToken:
+            sendResponse(
+                connection: connection,
+                status: "403 Forbidden",
+                contentType: "text/html; charset=utf-8",
+                body: Data("<h2>403 Forbidden</h2><p>Valid Crypto Token link required. Copy the full link from AirShare on your iPhone.</p>".utf8)
+            )
+        }
     }
+
+    private enum AuthOutcome {
+        case allowed(setCookieToken: String?)
+        case unauthorizedBasic
+        case forbiddenToken
+    }
+
+    private func checkAuthorization(headers: [String: String], query: [String: String]) -> AuthOutcome {
+        var snapshot: ServerAuthSnapshot?
+        if Thread.isMainThread {
+            snapshot = appState?.authSnapshot
+        } else {
+            DispatchQueue.main.sync {
+                snapshot = self.appState?.authSnapshot
+            }
+        }
+        guard let auth = snapshot else { return .allowed(setCookieToken: nil) }
+
+        var cookieTokenToSet: String?
+        var tokenMatched = false
+
+        if auth.useCryptoToken && !auth.cryptoToken.isEmpty {
+            let queryToken = query["token"]
+            let headerToken = headers["x-airshare-token"]
+            let cookieToken = extractCookie(named: "airshare_token", from: headers["cookie"])
+            let provided = queryToken ?? headerToken ?? cookieToken
+
+            if provided == auth.cryptoToken {
+                tokenMatched = true
+                if queryToken != nil && cookieToken != auth.cryptoToken {
+                    cookieTokenToSet = auth.cryptoToken
+                }
+            } else {
+                return .forbiddenToken
+            }
+
+            if !auth.tokenRequiresAuth {
+                return .allowed(setCookieToken: cookieTokenToSet)
+            }
+        }
+
+        if auth.requirePassword {
+            if let authHeader = headers["authorization"], authHeader.lowercased().hasPrefix("basic ") {
+                let encoded = String(authHeader.dropFirst(6)).trimmingCharacters(in: .whitespaces)
+                if let decodedData = Data(base64Encoded: encoded),
+                   let decoded = String(data: decodedData, encoding: .utf8) {
+                    let creds = decoded.split(separator: ":", maxSplits: 1, omittingEmptySubsequences: false)
+                    let user = creds.count > 0 ? String(creds[0]) : ""
+                    let pass = creds.count > 1 ? String(creds[1]) : ""
+                    if user == auth.username && pass == auth.password {
+                        return .allowed(setCookieToken: tokenMatched ? cookieTokenToSet : nil)
+                    }
+                }
+            }
+            return .unauthorizedBasic
+        }
+
+        return .allowed(setCookieToken: tokenMatched ? cookieTokenToSet : nil)
+    }
+
+    private func extractCookie(named name: String, from cookieHeader: String?) -> String? {
+        guard let cookieHeader = cookieHeader else { return nil }
+        for part in cookieHeader.components(separatedBy: ";") {
+            let kv = part.trimmingCharacters(in: .whitespaces).split(separator: "=", maxSplits: 1)
+            if kv.count == 2 && kv[0] == name {
+                return String(kv[1])
+            }
+        }
+        return nil
+    }
+
+    private func receiveRemainingBody(
+        on connection: NWConnection,
+        accumulated: Data,
+        expectedLength: Int,
+        completion: @escaping (Data) -> Void
+    ) {
+        connection.receive(minimumIncompleteLength: 1, maximumLength: 65536) { [weak self] data, _, isComplete, error in
+            guard let self = self, error == nil else {
+                connection.cancel()
+                return
+            }
+            var acc = accumulated
+            if let data = data { acc.append(data) }
+            if acc.count >= expectedLength || isComplete {
+                completion(Data(acc.prefix(expectedLength)))
+            } else {
+                self.receiveRemainingBody(on: connection, accumulated: acc, expectedLength: expectedLength, completion: completion)
+            }
+        }
+    }
+
+    // MARK: - Streaming Upload to Disk
+
+    private func streamUploadToDisk(
+        connection: NWConnection,
+        initialBody: Data,
+        contentLength: Int,
+        query: [String: String],
+        extraHeaders: [String: String]
+    ) {
+        let rawName = query["name"] ?? "upload_\(Int(Date().timeIntervalSince1970))"
+        let safeName = (rawName as NSString).lastPathComponent
+        let tempURL = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + "_" + safeName)
+        FileManager.default.createFile(atPath: tempURL.path, contents: nil)
+
+        guard let handle = try? FileHandle(forWritingTo: tempURL) else {
+            sendResponse(connection: connection, status: "500 Internal Server Error", contentType: "text/plain", body: Data("Cannot open temp file".utf8))
+            return
+        }
+
+        var written = 0
+        if !initialBody.isEmpty {
+            let chunk = contentLength > 0 ? initialBody.prefix(contentLength) : initialBody
+            handle.write(chunk)
+            written += chunk.count
+        }
+
+        if written >= contentLength {
+            finishStreamedUpload(handle: handle, tempURL: tempURL, safeName: safeName, extraHeaders: extraHeaders, connection: connection)
+            return
+        }
+
+        continueUploadStream(
+            connection: connection,
+            handle: handle,
+            tempURL: tempURL,
+            safeName: safeName,
+            written: written,
+            expectedLength: contentLength,
+            extraHeaders: extraHeaders
+        )
+    }
+
+    private func continueUploadStream(
+        connection: NWConnection,
+        handle: FileHandle,
+        tempURL: URL,
+        safeName: String,
+        written: Int,
+        expectedLength: Int,
+        extraHeaders: [String: String]
+    ) {
+        connection.receive(minimumIncompleteLength: 1, maximumLength: 131072) { [weak self] data, _, isComplete, error in
+            guard let self = self else {
+                try? handle.close()
+                try? FileManager.default.removeItem(at: tempURL)
+                connection.cancel()
+                return
+            }
+            if error != nil {
+                try? handle.close()
+                try? FileManager.default.removeItem(at: tempURL)
+                connection.cancel()
+                return
+            }
+
+            var total = written
+            if let data = data, !data.isEmpty {
+                let remaining = max(0, expectedLength - total)
+                let slice = expectedLength > 0 ? data.prefix(remaining) : data
+                handle.write(slice)
+                total += slice.count
+            }
+
+            if total >= expectedLength || isComplete {
+                self.finishStreamedUpload(handle: handle, tempURL: tempURL, safeName: safeName, extraHeaders: extraHeaders, connection: connection)
+            } else {
+                self.continueUploadStream(
+                    connection: connection,
+                    handle: handle,
+                    tempURL: tempURL,
+                    safeName: safeName,
+                    written: total,
+                    expectedLength: expectedLength,
+                    extraHeaders: extraHeaders
+                )
+            }
+        }
+    }
+
+    private func finishStreamedUpload(
+        handle: FileHandle,
+        tempURL: URL,
+        safeName: String,
+        extraHeaders: [String: String],
+        connection: NWConnection
+    ) {
+        try? handle.close()
+        do {
+            try FileStorageManager.shared.moveTempFile(from: tempURL, named: safeName)
+            DispatchQueue.main.async {
+                self.appState?.transferCount += 1
+                self.appState?.lastActivityText = "Uploaded \(safeName)"
+                self.appState?.notifyFilesChanged()
+            }
+            sendJSON(connection: connection, object: ["ok": true, "name": safeName], extraHeaders: extraHeaders)
+        } catch {
+            try? FileManager.default.removeItem(at: tempURL)
+            sendResponse(connection: connection, status: "500 Internal Server Error", contentType: "text/plain", body: Data(error.localizedDescription.utf8))
+        }
+    }
+
+    // MARK: - Routing
 
     private func route(
         method: String,
         path: String,
         query: [String: String],
         body: Data,
+        extraHeaders: [String: String],
         connection: NWConnection
     ) {
         switch (method, path) {
         case ("GET", "/"):
-            sendResponse(connection: connection, status: "200 OK", contentType: "text/html; charset=utf-8", body: Data(WebDashboardHTML.content.utf8))
+            sendResponse(
+                connection: connection,
+                status: "200 OK",
+                contentType: "text/html; charset=utf-8",
+                extraHeaders: extraHeaders,
+                body: Data(WebDashboardHTML.content.utf8)
+            )
+
+        case ("GET", "/api/events"):
+            var headers = [
+                "HTTP/1.1 200 OK",
+                "Content-Type: text/event-stream",
+                "Cache-Control: no-cache",
+                "Connection: keep-alive",
+                "Access-Control-Allow-Origin: *"
+            ]
+            for (k, v) in extraHeaders { headers.append("\(k): \(v)") }
+            let headData = Data((headers.joined(separator: "\r\n") + "\r\n\r\nevent: connected\ndata: ok\n\n").utf8)
+            connection.send(content: headData, completion: .contentProcessed { _ in })
+            sseQueue.async {
+                self.sseClients.append(connection)
+            }
 
         case ("GET", "/api/info"):
             DispatchQueue.main.async {
@@ -185,41 +462,25 @@ final class LocalHTTPServer {
                     "port": self.port
                 ]
                 let data = (try? JSONSerialization.data(withJSONObject: info)) ?? Data("{}".utf8)
-                self.sendResponse(connection: connection, status: "200 OK", contentType: "application/json; charset=utf-8", body: data)
+                self.sendResponse(connection: connection, status: "200 OK", contentType: "application/json; charset=utf-8", extraHeaders: extraHeaders, body: data)
             }
 
         case ("GET", "/api/files"):
             let files = FileStorageManager.shared.listFiles()
             let data = (try? JSONEncoder().encode(files)) ?? Data("[]".utf8)
-            sendResponse(connection: connection, status: "200 OK", contentType: "application/json; charset=utf-8", body: data)
-
-        case ("POST", "/api/upload"):
-            let rawName = query["name"] ?? "upload_\(Int(Date().timeIntervalSince1970))"
-            let safeName = (rawName as NSString).lastPathComponent
-            do {
-                try FileStorageManager.shared.saveFile(data: body, named: safeName)
-                DispatchQueue.main.async {
-                    self.appState?.refreshFiles()
-                    self.appState?.transferCount += 1
-                }
-                sendJSON(connection: connection, object: ["ok": true, "name": safeName])
-            } catch {
-                sendResponse(connection: connection, status: "500 Internal Server Error", contentType: "text/plain", body: Data(error.localizedDescription.utf8))
-            }
+            sendResponse(connection: connection, status: "200 OK", contentType: "application/json; charset=utf-8", extraHeaders: extraHeaders, body: data)
 
         case ("GET", "/api/download"):
-            guard let name = query["name"], let fileURL = FileStorageManager.shared.fileURL(for: name),
-                  let data = try? Data(contentsOf: fileURL) else {
+            guard let name = query["name"], let fileURL = FileStorageManager.shared.fileURL(for: name) else {
                 sendResponse(connection: connection, status: "404 Not Found", contentType: "text/plain", body: Data("File not found".utf8))
                 return
             }
-            let mime = NetworkHelpers.mimeType(for: name)
-            let encodedName = name.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? name
-            let extra = ["Content-Disposition": "attachment; filename=\"\(name)\"; filename*=UTF-8''\(encodedName)"]
+            let isInline = query["inline"] == "1"
             DispatchQueue.main.async {
                 self.appState?.transferCount += 1
+                self.appState?.lastActivityText = "Sent \(name)"
             }
-            sendResponse(connection: connection, status: "200 OK", contentType: mime, extraHeaders: extra, body: data)
+            streamFileDownload(connection: connection, fileURL: fileURL, filename: name, inline: isInline, extraHeaders: extraHeaders)
 
         case ("DELETE", "/api/files"):
             guard let name = query["name"] else {
@@ -228,9 +489,10 @@ final class LocalHTTPServer {
             }
             FileStorageManager.shared.deleteFile(named: name)
             DispatchQueue.main.async {
-                self.appState?.refreshFiles()
+                self.appState?.lastActivityText = "Deleted \(name)"
+                self.appState?.notifyFilesChanged()
             }
-            sendJSON(connection: connection, object: ["ok": true])
+            sendJSON(connection: connection, object: ["ok": true], extraHeaders: extraHeaders)
 
         case ("GET", "/api/photos"):
             let offset = Int(query["offset"] ?? "0") ?? 0
@@ -239,11 +501,11 @@ final class LocalHTTPServer {
                 switch result {
                 case .success(let page):
                     let data = (try? JSONEncoder().encode(page)) ?? Data("{}".utf8)
-                    self.sendResponse(connection: connection, status: "200 OK", contentType: "application/json; charset=utf-8", body: data)
+                    self.sendResponse(connection: connection, status: "200 OK", contentType: "application/json; charset=utf-8", extraHeaders: extraHeaders, body: data)
                 case .failure(let err):
                     let errObj = ["error": err.localizedDescription]
                     let data = (try? JSONSerialization.data(withJSONObject: errObj)) ?? Data("{}".utf8)
-                    self.sendResponse(connection: connection, status: "200 OK", contentType: "application/json; charset=utf-8", body: data)
+                    self.sendResponse(connection: connection, status: "200 OK", contentType: "application/json; charset=utf-8", extraHeaders: extraHeaders, body: data)
                 }
             }
 
@@ -254,7 +516,7 @@ final class LocalHTTPServer {
             }
             PhotoLibraryManager.shared.fetchThumbnail(assetId: id) { data in
                 if let data = data {
-                    self.sendResponse(connection: connection, status: "200 OK", contentType: "image/jpeg", body: data)
+                    self.sendResponse(connection: connection, status: "200 OK", contentType: "image/jpeg", extraHeaders: extraHeaders, body: data)
                 } else {
                     self.sendResponse(connection: connection, status: "404 Not Found", contentType: "text/plain", body: Data("Not found".utf8))
                 }
@@ -267,11 +529,13 @@ final class LocalHTTPServer {
             }
             PhotoLibraryManager.shared.fetchFullAssetData(assetId: id) { result in
                 if let (data, filename, mime) = result {
-                    let extra = ["Content-Disposition": "attachment; filename=\"\(filename)\""]
+                    var hdrs = extraHeaders
+                    hdrs["Content-Disposition"] = "attachment; filename=\"\(filename)\""
                     DispatchQueue.main.async {
                         self.appState?.transferCount += 1
+                        self.appState?.lastActivityText = "Sent photo \(filename)"
                     }
-                    self.sendResponse(connection: connection, status: "200 OK", contentType: mime, extraHeaders: extra, body: data)
+                    self.sendResponse(connection: connection, status: "200 OK", contentType: mime, extraHeaders: hdrs, body: data)
                 } else {
                     self.sendResponse(connection: connection, status: "404 Not Found", contentType: "text/plain", body: Data("Not found".utf8))
                 }
@@ -280,7 +544,7 @@ final class LocalHTTPServer {
         case ("GET", "/api/clipboard"):
             DispatchQueue.main.async {
                 let text = UIPasteboard.general.string ?? ""
-                self.sendJSON(connection: connection, object: ["text": text])
+                self.sendJSON(connection: connection, object: ["text": text], extraHeaders: extraHeaders)
             }
 
         case ("POST", "/api/clipboard"):
@@ -289,14 +553,15 @@ final class LocalHTTPServer {
             DispatchQueue.main.async {
                 UIPasteboard.general.string = text
                 self.appState?.lastClipboardSync = text
-                self.sendJSON(connection: connection, object: ["ok": true])
+                self.appState?.lastActivityText = "Clipboard synced"
+                self.sendJSON(connection: connection, object: ["ok": true], extraHeaders: extraHeaders)
             }
 
         case ("GET", "/api/drops"):
             DispatchQueue.main.async {
                 let drops = self.appState?.drops ?? []
                 let data = (try? JSONEncoder().encode(drops)) ?? Data("[]".utf8)
-                self.sendResponse(connection: connection, status: "200 OK", contentType: "application/json; charset=utf-8", body: data)
+                self.sendResponse(connection: connection, status: "200 OK", contentType: "application/json; charset=utf-8", extraHeaders: extraHeaders, body: data)
             }
 
         case ("POST", "/api/drops"):
@@ -306,8 +571,9 @@ final class LocalHTTPServer {
             DispatchQueue.main.async {
                 if !text.isEmpty {
                     self.appState?.addDrop(text: text, sender: sender)
+                    self.appState?.lastActivityText = "Drop received"
                 }
-                self.sendJSON(connection: connection, object: ["ok": true])
+                self.sendJSON(connection: connection, object: ["ok": true], extraHeaders: extraHeaders)
             }
 
         default:
@@ -315,9 +581,72 @@ final class LocalHTTPServer {
         }
     }
 
-    private func sendJSON(connection: NWConnection, object: [String: Any]) {
+    // MARK: - Streaming Download
+
+    private func streamFileDownload(
+        connection: NWConnection,
+        fileURL: URL,
+        filename: String,
+        inline: Bool,
+        extraHeaders: [String: String]
+    ) {
+        guard let attrs = try? FileManager.default.attributesOfItem(atPath: fileURL.path),
+              let fileSize = attrs[.size] as? Int64,
+              let handle = try? FileHandle(forReadingFrom: fileURL) else {
+            sendResponse(connection: connection, status: "404 Not Found", contentType: "text/plain", body: Data("Cannot read file".utf8))
+            return
+        }
+
+        let mime = NetworkHelpers.mimeType(for: filename)
+        let encodedName = filename.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? filename
+        let disposition = inline ? "inline" : "attachment; filename=\"\(filename)\"; filename*=UTF-8''\(encodedName)"
+
+        var headers = [
+            "HTTP/1.1 200 OK",
+            "Content-Type: \(mime)",
+            "Content-Length: \(fileSize)",
+            "Content-Disposition: \(disposition)",
+            "Cache-Control: no-store",
+            "Access-Control-Allow-Origin: *",
+            "Connection: close"
+        ]
+        for (k, v) in extraHeaders { headers.append("\(k): \(v)") }
+        let headerData = Data((headers.joined(separator: "\r\n") + "\r\n\r\n").utf8)
+
+        connection.send(content: headerData, completion: .contentProcessed { [weak self] error in
+            if error != nil {
+                try? handle.close()
+                connection.cancel()
+                return
+            }
+            self?.sendNextFileChunk(connection: connection, handle: handle)
+        })
+    }
+
+    private func sendNextFileChunk(connection: NWConnection, handle: FileHandle) {
+        let chunkSize = 262_144 // 256 KB
+        let data = handle.readData(ofLength: chunkSize)
+        if data.isEmpty {
+            try? handle.close()
+            connection.send(content: Data(), isComplete: true, completion: .contentProcessed { _ in
+                connection.cancel()
+            })
+            return
+        }
+
+        connection.send(content: data, completion: .contentProcessed { [weak self] error in
+            if error != nil {
+                try? handle.close()
+                connection.cancel()
+                return
+            }
+            self?.sendNextFileChunk(connection: connection, handle: handle)
+        })
+    }
+
+    private func sendJSON(connection: NWConnection, object: [String: Any], extraHeaders: [String: String] = [:]) {
         let data = (try? JSONSerialization.data(withJSONObject: object)) ?? Data("{}".utf8)
-        sendResponse(connection: connection, status: "200 OK", contentType: "application/json; charset=utf-8", body: data)
+        sendResponse(connection: connection, status: "200 OK", contentType: "application/json; charset=utf-8", extraHeaders: extraHeaders, body: data)
     }
 
     private func sendResponse(
@@ -331,9 +660,10 @@ final class LocalHTTPServer {
             "HTTP/1.1 \(status)",
             "Content-Type: \(contentType)",
             "Content-Length: \(body.count)",
+            "Cache-Control: no-store",
             "Access-Control-Allow-Origin: *",
             "Access-Control-Allow-Methods: GET, POST, DELETE, OPTIONS",
-            "Access-Control-Allow-Headers: Content-Type",
+            "Access-Control-Allow-Headers: Content-Type, Authorization, X-AirShare-Token",
             "Connection: close"
         ]
         for (k, v) in extraHeaders {

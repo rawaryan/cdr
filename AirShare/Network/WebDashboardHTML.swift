@@ -7,31 +7,37 @@ enum WebDashboardHTML {
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>AirShare — Local Wi-Fi Transfer</title>
+<title>AirShare — Local Wi-Fi</title>
 <style>
   :root {
-    --bg: #0b1116;
-    --surface: #121b22;
-    --surface-2: #19252e;
-    --border: #243442;
-    --text: #e8f0f5;
-    --muted: #8fa3b3;
-    --accent: #10c77f;
-    --accent-dim: rgba(16, 199, 127, 0.14);
+    --bg: #070b10;
+    --surface: rgba(17, 25, 34, 0.88);
+    --surface-solid: #111922;
+    --surface-2: #18232f;
+    --border: rgba(255, 255, 255, 0.08);
+    --text: #eef4f8;
+    --muted: #8ea2b4;
+    --accent: #10d484;
+    --accent-2: #06b6d4;
+    --accent-dim: rgba(16, 212, 132, 0.14);
     --danger: #ef4444;
-    --radius: 14px;
+    --radius: 16px;
   }
   * { box-sizing: border-box; margin: 0; padding: 0; }
   body {
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
-    background: var(--bg);
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, Inter, sans-serif;
+    background: radial-gradient(circle at top right, rgba(16, 212, 132, 0.08), transparent 40%),
+                radial-gradient(circle at bottom left, rgba(6, 182, 212, 0.07), transparent 40%),
+                var(--bg);
     color: var(--text);
     min-height: 100vh;
     display: flex;
     flex-direction: column;
   }
   header {
-    background: var(--surface);
+    background: rgba(11, 17, 24, 0.82);
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
     border-bottom: 1px solid var(--border);
     padding: 14px 24px;
     display: flex;
@@ -43,26 +49,17 @@ enum WebDashboardHTML {
     top: 0;
     z-index: 20;
   }
-  .brand {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-  }
+  .brand { display: flex; align-items: center; gap: 12px; }
   .logo {
-    width: 38px; height: 38px;
-    border-radius: 10px;
-    background: linear-gradient(135deg, #10c77f, #059669);
+    width: 40px; height: 40px; border-radius: 12px;
+    background: linear-gradient(135deg, var(--accent), var(--accent-2));
     display: grid; place-items: center;
-    font-weight: 800; color: #052e16; font-size: 18px;
+    font-weight: 800; color: #032014; font-size: 18px;
+    box-shadow: 0 6px 20px rgba(16, 212, 132, 0.25);
   }
-  .brand h1 { font-size: 18px; font-weight: 700; }
-  .brand small { color: var(--muted); font-size: 12px; display: block; }
-  .device-pills {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    flex-wrap: wrap;
-  }
+  .brand h1 { font-size: 17px; font-weight: 700; letter-spacing: -0.2px; }
+  .brand small { color: var(--muted); font-size: 12px; display: block; margin-top: 1px; }
+  .device-pills { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
   .pill {
     background: var(--surface-2);
     border: 1px solid var(--border);
@@ -70,40 +67,35 @@ enum WebDashboardHTML {
     border-radius: 999px;
     font-size: 12px;
     color: var(--muted);
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
+    display: inline-flex; align-items: center; gap: 6px;
   }
   .dot {
     width: 8px; height: 8px; border-radius: 50%;
     background: var(--accent);
-    box-shadow: 0 0 8px var(--accent);
+    box-shadow: 0 0 10px var(--accent);
   }
+  .dot.off { background: #f59e0b; box-shadow: 0 0 8px #f59e0b; }
+
   .layout {
-    max-width: 1180px;
+    max-width: 1200px;
     width: 100%;
     margin: 0 auto;
-    padding: 22px 20px 40px;
+    padding: 22px 20px 44px;
     flex: 1;
   }
-  .tabs {
-    display: flex;
-    gap: 8px;
-    margin-bottom: 20px;
-    flex-wrap: wrap;
-  }
+  .tabs { display: flex; gap: 8px; margin-bottom: 20px; flex-wrap: wrap; }
   .tab {
     background: var(--surface);
     border: 1px solid var(--border);
     color: var(--muted);
     padding: 10px 18px;
-    border-radius: 10px;
+    border-radius: 11px;
     cursor: pointer;
     font-weight: 600;
     font-size: 14px;
-    transition: all .15s;
+    transition: all .15s ease;
   }
-  .tab:hover { color: var(--text); border-color: #354b5e; }
+  .tab:hover { color: var(--text); border-color: rgba(255,255,255,0.18); }
   .tab.active {
     background: var(--accent-dim);
     border-color: var(--accent);
@@ -114,41 +106,43 @@ enum WebDashboardHTML {
 
   .card {
     background: var(--surface);
+    backdrop-filter: blur(14px);
     border: 1px solid var(--border);
     border-radius: var(--radius);
     padding: 20px;
     margin-bottom: 18px;
   }
   .dropzone {
-    border: 2px dashed #2e4354;
-    border-radius: var(--radius);
-    padding: 34px 20px;
+    border: 2px dashed rgba(255,255,255,0.15);
+    border-radius: 14px;
+    padding: 30px 20px;
     text-align: center;
     cursor: pointer;
-    transition: all .15s;
-    background: rgba(25, 37, 46, 0.45);
+    transition: all .15s ease;
+    background: rgba(24, 35, 47, 0.45);
   }
-  .dropzone.dragover {
+  .dropzone:hover, .dropzone.dragover {
     border-color: var(--accent);
     background: var(--accent-dim);
   }
   .dropzone h3 { font-size: 16px; margin-bottom: 6px; }
   .dropzone p { color: var(--muted); font-size: 13px; }
+
   .btn {
-    background: var(--accent);
-    color: #052e16;
+    background: linear-gradient(135deg, var(--accent), #0bbd74);
+    color: #032014;
     border: none;
-    padding: 9px 16px;
+    padding: 8px 15px;
     border-radius: 9px;
     font-weight: 700;
     font-size: 13px;
     cursor: pointer;
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
+    display: inline-flex; align-items: center; gap: 6px;
     text-decoration: none;
+    transition: transform .1s ease, filter .15s ease;
   }
   .btn:hover { filter: brightness(1.08); }
+  .btn:active { transform: scale(0.98); }
   .btn-secondary {
     background: var(--surface-2);
     color: var(--text);
@@ -159,141 +153,148 @@ enum WebDashboardHTML {
     color: #fca5a5;
     border: 1px solid rgba(239, 68, 68, 0.35);
   }
+
   .toolbar {
     display: flex;
     justify-content: space-between;
     align-items: center;
     gap: 12px;
-    margin-bottom: 14px;
+    margin-bottom: 16px;
     flex-wrap: wrap;
   }
-  input[type="text"], textarea {
+  input[type="text"], select, textarea {
     background: var(--surface-2);
     border: 1px solid var(--border);
     color: var(--text);
     border-radius: 9px;
     padding: 9px 12px;
-    font-size: 14px;
+    font-size: 13px;
     outline: none;
   }
-  input[type="text"]:focus, textarea:focus { border-color: var(--accent); }
-  .file-list {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-  }
+  input[type="text"]:focus, select:focus, textarea:focus { border-color: var(--accent); }
+
+  .file-list { display: flex; flex-direction: column; gap: 9px; }
   .file-row {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 12px;
+    gap: 14px;
     padding: 12px 14px;
     background: var(--surface-2);
     border: 1px solid var(--border);
-    border-radius: 10px;
+    border-radius: 12px;
+    transition: border-color .15s;
   }
+  .file-row:hover { border-color: rgba(255,255,255,0.18); }
+  .file-left { display: flex; align-items: center; gap: 12px; min-width: 0; flex: 1; }
+  .file-badge {
+    width: 44px; height: 44px; border-radius: 10px;
+    display: grid; place-items: center;
+    font-size: 11px; font-weight: 800; letter-spacing: 0.4px;
+    flex-shrink: 0; overflow: hidden;
+    background: rgba(255,255,255,0.06);
+    color: var(--text);
+    border: 1px solid var(--border);
+  }
+  .file-badge img { width: 100%; height: 100%; object-fit: cover; }
+  .cat-image { background: rgba(16, 212, 132, 0.16); color: #34d399; }
+  .cat-video { background: rgba(168, 85, 247, 0.18); color: #c084fc; }
+  .cat-audio { background: rgba(236, 72, 153, 0.18); color: #f472b6; }
+  .cat-pdf { background: rgba(239, 68, 68, 0.18); color: #f87171; }
+  .cat-archive { background: rgba(245, 158, 11, 0.18); color: #fbbf24; }
+  .cat-code { background: rgba(6, 182, 212, 0.18); color: #22d3ee; }
+  .cat-doc { background: rgba(59, 130, 246, 0.18); color: #60a5fa; }
+
   .file-meta { min-width: 0; flex: 1; }
   .file-name {
     font-weight: 600; font-size: 14px;
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   }
-  .file-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
-  .file-actions { display: flex; gap: 8px; flex-shrink: 0; }
+  .file-sub { font-size: 12px; color: var(--muted); margin-top: 3px; }
+  .file-actions { display: flex; gap: 8px; flex-shrink: 0; flex-wrap: wrap; }
 
-  .progress-wrap {
-    margin-top: 14px;
-    display: none;
-  }
+  .progress-wrap { margin-top: 14px; display: none; }
   .progress-bar {
-    height: 8px;
-    background: var(--surface-2);
-    border-radius: 999px;
-    overflow: hidden;
-    margin-top: 6px;
+    height: 8px; background: var(--surface-2);
+    border-radius: 999px; overflow: hidden; margin-top: 6px;
   }
   .progress-fill {
-    height: 100%;
-    width: 0%;
-    background: var(--accent);
-    transition: width .1s;
+    height: 100%; width: 0%;
+    background: linear-gradient(90deg, var(--accent), var(--accent-2));
+    transition: width .08s linear;
   }
 
   .photo-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(156px, 1fr));
     gap: 12px;
   }
   .photo-card {
     background: var(--surface-2);
     border: 1px solid var(--border);
-    border-radius: 10px;
+    border-radius: 12px;
     overflow: hidden;
     position: relative;
     aspect-ratio: 1 / 1;
-    cursor: pointer;
   }
-  .photo-card img {
-    width: 100%; height: 100%; object-fit: cover; display: block;
-  }
+  .photo-card img { width: 100%; height: 100%; object-fit: cover; display: block; }
   .photo-badge {
-    position: absolute;
-    bottom: 6px; right: 6px;
-    background: rgba(0,0,0,0.7);
-    color: #fff;
-    font-size: 11px;
-    padding: 2px 6px;
-    border-radius: 6px;
+    position: absolute; bottom: 8px; left: 8px;
+    background: rgba(0,0,0,0.75); color: #fff;
+    font-size: 11px; padding: 3px 7px; border-radius: 6px;
   }
   .photo-dl {
-    position: absolute;
-    top: 6px; right: 6px;
-    background: rgba(11, 17, 22, 0.8);
-    color: var(--accent);
+    position: absolute; top: 8px; right: 8px;
+    background: rgba(11, 17, 22, 0.85); color: var(--accent);
     border: 1px solid var(--border);
-    border-radius: 7px;
-    padding: 4px 8px;
-    font-size: 11px;
-    font-weight: 700;
-    text-decoration: none;
+    border-radius: 8px; padding: 4px 9px;
+    font-size: 11px; font-weight: 700; text-decoration: none;
   }
 
-  .grid-2 {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-    gap: 16px;
-  }
+  .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
   .drop-item {
-    background: var(--surface-2);
-    border: 1px solid var(--border);
-    border-radius: 10px;
-    padding: 12px;
-    margin-top: 10px;
+    background: var(--surface-2); border: 1px solid var(--border);
+    border-radius: 10px; padding: 12px; margin-top: 10px;
   }
   .drop-item pre {
-    white-space: pre-wrap;
-    word-break: break-word;
-    font-family: inherit;
-    font-size: 14px;
-    margin-bottom: 8px;
+    white-space: pre-wrap; word-break: break-word;
+    font-family: inherit; font-size: 14px; margin-bottom: 8px;
   }
-  .empty {
-    text-align: center;
-    padding: 36px 16px;
-    color: var(--muted);
-    font-size: 14px;
-  }
+  .empty { text-align: center; padding: 38px 16px; color: var(--muted); font-size: 14px; }
   .toast {
-    position: fixed;
-    bottom: 20px; right: 20px;
-    background: var(--surface-2);
+    position: fixed; bottom: 22px; right: 22px;
+    background: var(--surface-solid);
     border: 1px solid var(--accent);
     color: var(--text);
-    padding: 10px 16px;
-    border-radius: 10px;
-    font-size: 13px;
-    display: none;
-    z-index: 50;
+    padding: 10px 16px; border-radius: 10px;
+    font-size: 13px; display: none; z-index: 60;
+    box-shadow: 0 12px 30px rgba(0,0,0,0.4);
   }
+  .modal-bg {
+    position: fixed; inset: 0;
+    background: rgba(0,0,0,0.78);
+    backdrop-filter: blur(8px);
+    display: none; align-items: center; justify-content: center;
+    padding: 20px; z-index: 50;
+  }
+  .modal-box {
+    background: var(--surface-solid);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    max-width: 900px; width: 100%; max-height: 88vh;
+    display: flex; flex-direction: column; overflow: hidden;
+  }
+  .modal-head {
+    padding: 14px 18px;
+    border-bottom: 1px solid var(--border);
+    display: flex; justify-content: space-between; align-items: center; gap: 12px;
+  }
+  .modal-body {
+    padding: 16px; overflow: auto;
+    display: grid; place-items: center;
+  }
+  .modal-body img, .modal-body video { max-width: 100%; max-height: 70vh; border-radius: 10px; }
+  .modal-body iframe { width: 100%; height: 68vh; border: none; border-radius: 8px; background: #fff; }
 </style>
 </head>
 <body>
@@ -306,7 +307,7 @@ enum WebDashboardHTML {
     </div>
   </div>
   <div class="device-pills">
-    <span class="pill"><span class="dot"></span> Local Wi-Fi</span>
+    <span class="pill"><span id="liveDot" class="dot"></span> <span id="liveLabel">Live Sync</span></span>
     <span class="pill" id="batteryPill">Battery: --</span>
     <span class="pill" id="storagePill">Free: --</span>
   </div>
@@ -324,7 +325,7 @@ enum WebDashboardHTML {
     <div class="card">
       <div id="dropzone" class="dropzone" onclick="document.getElementById('fileInput').click()">
         <h3>Drop files here to send to iPhone</h3>
-        <p>Or click to choose files from your PC</p>
+        <p>Zero-lag streaming upload &bull; Click or drag multiple files</p>
         <input id="fileInput" type="file" multiple style="display:none" onchange="handleFiles(this.files)">
       </div>
       <div id="progressWrap" class="progress-wrap">
@@ -338,9 +339,16 @@ enum WebDashboardHTML {
 
     <div class="card">
       <div class="toolbar">
-        <h3 style="font-size:16px;">iPhone Shared Files</h3>
-        <div style="display:flex;gap:8px;align-items:center;">
+        <div>
+          <h3 style="font-size:16px;">iPhone Shared Files <span id="fileCount" style="color:var(--muted);font-weight:500;font-size:13px;"></span></h3>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
           <input id="fileSearch" type="text" placeholder="Search files..." oninput="renderFiles()">
+          <select id="fileSort" onchange="renderFiles()">
+            <option value="newest">Newest First</option>
+            <option value="name">Name (A-Z)</option>
+            <option value="size">Largest First</option>
+          </select>
           <button class="btn btn-secondary" onclick="loadFiles()">Refresh</button>
         </div>
       </div>
@@ -356,7 +364,7 @@ enum WebDashboardHTML {
       <div class="toolbar">
         <div>
           <h3 style="font-size:16px;">iPhone Photo Library</h3>
-          <small style="color:var(--muted)">Click download on any photo or video to save to PC</small>
+          <small style="color:var(--muted)">Save full-resolution photos &amp; videos directly to your PC</small>
         </div>
         <button class="btn btn-secondary" onclick="loadPhotos(true)">Refresh Photos</button>
       </div>
@@ -391,6 +399,20 @@ enum WebDashboardHTML {
   </div>
 </div>
 
+<!-- PREVIEW MODAL -->
+<div id="previewModal" class="modal-bg" onclick="if(event.target===this) closePreview()">
+  <div class="modal-box">
+    <div class="modal-head">
+      <strong id="previewTitle" style="font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">Preview</strong>
+      <div style="display:flex;gap:8px;">
+        <a id="previewDownload" class="btn" href="#" download>Download</a>
+        <button class="btn btn-secondary" onclick="closePreview()">Close</button>
+      </div>
+    </div>
+    <div id="previewBody" class="modal-body"></div>
+  </div>
+</div>
+
 <div id="toast" class="toast"></div>
 
 <script>
@@ -403,7 +425,7 @@ function showToast(msg) {
   t.textContent = msg;
   t.style.display = 'block';
   clearTimeout(window._toastTimer);
-  window._toastTimer = setTimeout(() => t.style.display = 'none', 2800);
+  window._toastTimer = setTimeout(() => t.style.display = 'none', 2600);
 }
 
 function switchTab(name, btn) {
@@ -411,17 +433,14 @@ function switchTab(name, btn) {
   document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
   btn.classList.add('active');
   document.getElementById('panel-' + name).classList.add('active');
-  if (name === 'photos' && !photosLoadedOnce) {
-    loadPhotos(true);
-  }
-  if (name === 'drop') {
-    loadDrops();
-  }
+  if (name === 'photos' && !photosLoadedOnce) loadPhotos(true);
+  if (name === 'drop') loadDrops();
 }
 
 async function loadInfo() {
   try {
     const res = await fetch('/api/info');
+    if (!res.ok) return;
     const data = await res.json();
     document.getElementById('deviceName').textContent = data.deviceName || 'iPhone';
     document.getElementById('deviceSub').textContent = `iOS ${data.systemVersion} • ${data.ip}:${data.port}`;
@@ -443,24 +462,76 @@ async function loadFiles() {
 
 function renderFiles() {
   const q = (document.getElementById('fileSearch').value || '').toLowerCase();
+  const sortMode = document.getElementById('fileSort').value;
   const list = document.getElementById('fileList');
-  const filtered = allFiles.filter(f => f.name.toLowerCase().includes(q));
+
+  let filtered = allFiles.filter(f => f.name.toLowerCase().includes(q));
+  if (sortMode === 'name') {
+    filtered.sort((a, b) => a.name.localeCompare(b.name));
+  } else if (sortMode === 'size') {
+    filtered.sort((a, b) => b.sizeBytes - a.sizeBytes);
+  } else {
+    filtered.sort((a, b) => (b.modifiedTimestamp || 0) - (a.modifiedTimestamp || 0));
+  }
+
+  document.getElementById('fileCount').textContent = `(${filtered.length})`;
   if (!filtered.length) {
-    list.innerHTML = '<div class="empty">No files yet. Drop files above or add files in the iPhone app.</div>';
+    list.innerHTML = '<div class="empty">No files yet. Drop files above or add files on your iPhone.</div>';
     return;
   }
-  list.innerHTML = filtered.map(f => `
-    <div class="file-row">
-      <div class="file-meta">
-        <div class="file-name">${escapeHtml(f.name)}</div>
-        <div class="file-sub">${escapeHtml(f.sizeFormatted)} • ${escapeHtml(f.modified)}</div>
+
+  list.innerHTML = filtered.map(f => {
+    const cat = f.category || 'file';
+    const label = (f.ext || cat).toUpperCase().slice(0, 4);
+    const enc = encodeURIComponent(f.name);
+    const canPreview = ['image', 'video', 'audio', 'pdf'].includes(cat);
+    const badgeHtml = cat === 'image'
+      ? `<div class="file-badge cat-image"><img loading="lazy" src="/api/download?name=${enc}&inline=1" alt=""></div>`
+      : `<div class="file-badge cat-${cat}">${escapeHtml(label)}</div>`;
+
+    return `
+      <div class="file-row">
+        <div class="file-left">
+          ${badgeHtml}
+          <div class="file-meta">
+            <div class="file-name" title="${escapeHtml(f.name)}">${escapeHtml(f.name)}</div>
+            <div class="file-sub">${escapeHtml(f.sizeFormatted)} &bull; ${escapeHtml(f.modified)}</div>
+          </div>
+        </div>
+        <div class="file-actions">
+          ${canPreview ? `<button class="btn btn-secondary" onclick="openPreview('${enc}', '${cat}')">Preview</button>` : ''}
+          <a class="btn" href="/api/download?name=${enc}" download>Download</a>
+          <button class="btn btn-danger" onclick="deleteFile('${enc}')">Delete</button>
+        </div>
       </div>
-      <div class="file-actions">
-        <a class="btn btn-secondary" href="/api/download?name=${encodeURIComponent(f.name)}" download>Download</a>
-        <button class="btn btn-danger" onclick="deleteFile('${encodeURIComponent(f.name)}')">Delete</button>
-      </div>
-    </div>
-  `).join('');
+    `;
+  }).join('');
+}
+
+function openPreview(encodedName, category) {
+  const name = decodeURIComponent(encodedName);
+  const url = `/api/download?name=${encodedName}&inline=1`;
+  document.getElementById('previewTitle').textContent = name;
+  const dl = document.getElementById('previewDownload');
+  dl.href = `/api/download?name=${encodedName}`;
+  dl.setAttribute('download', name);
+
+  const body = document.getElementById('previewBody');
+  if (category === 'image') {
+    body.innerHTML = `<img src="${url}" alt="${escapeHtml(name)}">`;
+  } else if (category === 'video') {
+    body.innerHTML = `<video src="${url}" controls autoplay></video>`;
+  } else if (category === 'audio') {
+    body.innerHTML = `<audio src="${url}" controls autoplay style="width:100%"></audio>`;
+  } else if (category === 'pdf') {
+    body.innerHTML = `<iframe src="${url}"></iframe>`;
+  }
+  document.getElementById('previewModal').style.display = 'flex';
+}
+
+function closePreview() {
+  document.getElementById('previewModal').style.display = 'none';
+  document.getElementById('previewBody').innerHTML = '';
 }
 
 async function deleteFile(encodedName) {
@@ -584,8 +655,8 @@ async function loadDrops() {
     <div class="drop-item">
       <pre>${escapeHtml(d.text)}</pre>
       <div style="display:flex;justify-content:space-between;align-items:center;font-size:11px;color:var(--muted);">
-        <span>${escapeHtml(d.sender)} • ${escapeHtml(d.time)}</span>
-        <button class="btn btn-secondary" style="padding:4px 8px;font-size:11px;" onclick="navigator.clipboard.writeText(${JSON.stringify(d.text)});showToast('Copied')">Copy</button>
+        <span>${escapeHtml(d.sender)} &bull; ${escapeHtml(d.time)}</span>
+        <button class="btn btn-secondary" style="padding:4px 8px;font-size:11px;" onclick='navigator.clipboard.writeText(${JSON.stringify(d.text)});showToast("Copied")'>Copy</button>
       </div>
     </div>
   `).join('');
@@ -605,12 +676,29 @@ async function sendDrop() {
   loadDrops();
 }
 
+function connectSSE() {
+  const dot = document.getElementById('liveDot');
+  const label = document.getElementById('liveLabel');
+  const es = new EventSource('/api/events');
+  es.addEventListener('connected', () => {
+    dot.classList.remove('off');
+    label.textContent = 'Live Sync';
+  });
+  es.addEventListener('files', () => loadFiles());
+  es.addEventListener('drops', () => loadDrops());
+  es.onerror = () => {
+    dot.classList.add('off');
+    label.textContent = 'Reconnecting...';
+  };
+}
+
 function escapeHtml(s) {
   return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 }
 
 loadInfo();
 loadFiles();
+connectSSE();
 setInterval(loadInfo, 10000);
 </script>
 </body>

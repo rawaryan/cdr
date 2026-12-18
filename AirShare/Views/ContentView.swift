@@ -19,6 +19,11 @@ struct ContentView: View {
                 .tabItem {
                     Label("Drop", systemImage: "paperplane.fill")
                 }
+
+            SettingsView()
+                .tabItem {
+                    Label("Settings", systemImage: "gearshape.fill")
+                }
         }
         .tint(Color("AccentColor"))
     }

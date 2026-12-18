@@ -2,16 +2,44 @@ import SwiftUI
 import PhotosUI
 import UniformTypeIdentifiers
 
+/// Streams picked photos/videos directly via file URL instead of loading huge Data buffers into RAM.
+struct PickedMediaFile: Transferable {
+    let url: URL
+    let filename: String
+
+    static var transferRepresentation: some TransferRepresentation {
+        FileRepresentation(contentType: .item) { item in
+            SentTransferredFile(item.url)
+        } importing: { received in
+            let originalName = received.file.lastPathComponent.isEmpty ? "Media_\(Int(Date().timeIntervalSince1970))" : received.file.lastPathComponent
+            let tempCopy = FileManager.default.temporaryDirectory
+                .appendingPathComponent(UUID().uuidString + "_" + originalName)
+            try FileManager.default.copyItem(at: received.file, to: tempCopy)
+            return Self(url: tempCopy, filename: originalName)
+        }
+    }
+}
+
 struct FilesView: View {
     @EnvironmentObject var appState: AppState
     @State private var showFileImporter = false
     @State private var selectedPhotoItems: [PhotosPickerItem] = []
+    @State private var isImporting = false
     @State private var statusBanner: String?
 
     var body: some View {
         NavigationStack {
             List {
-                if let banner = statusBanner {
+                if isImporting {
+                    Section {
+                        HStack(spacing: 10) {
+                            ProgressView()
+                            Text("Importing to shared folder...")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                } else if let banner = statusBanner {
                     Section {
                         Text(banner)
                             .font(.caption)
@@ -36,7 +64,12 @@ struct FilesView: View {
                 } else {
                     Section("Shared Folder (\(appState.files.count))") {
                         ForEach(appState.files) { file in
-                            HStack {
+                            HStack(spacing: 12) {
+                                Image(systemName: iconName(for: file.category))
+                                    .font(.title3)
+                                    .foregroundStyle(Color.accentColor)
+                                    .frame(width: 28)
+
                                 VStack(alignment: .leading, spacing: 3) {
                                     Text(file.name)
                                         .font(.body.weight(.medium))
@@ -56,7 +89,7 @@ struct FilesView: View {
                             .swipeActions(edge: .trailing) {
                                 Button(role: .destructive) {
                                     FileStorageManager.shared.deleteFile(named: file.name)
-                                    appState.refreshFiles()
+                                    appState.notifyFilesChanged()
                                 } label: {
                                     Label("Delete", systemImage: "trash")
                                 }
@@ -75,7 +108,7 @@ struct FilesView: View {
                     }
                 }
                 ToolbarItemGroup(placement: .topBarTrailing) {
-                    PhotosPicker(selection: $selectedPhotoItems, maxSelectionCount: 20) {
+                    PhotosPicker(selection: $selectedPhotoItems, maxSelectionCount: 30) {
                         Image(systemName: "photo.badge.plus")
                     }
                     Button {
@@ -91,34 +124,73 @@ struct FilesView: View {
                 allowsMultipleSelection: true
             ) { result in
                 if case .success(let urls) = result {
-                    for url in urls {
-                        try? FileStorageManager.shared.importFile(from: url)
+                    isImporting = true
+                    Task.detached(priority: .userInitiated) {
+                        var count = 0
+                        for url in urls {
+                            if (try? FileStorageManager.shared.importFile(from: url)) != nil {
+                                count += 1
+                            }
+                        }
+                        await MainActor.run {
+                            isImporting = false
+                            appState.notifyFilesChanged()
+                            if count > 0 {
+                                showBanner("Added \(count) file(s) — synced with PC")
+                            }
+                        }
                     }
-                    appState.refreshFiles()
-                    showBanner("Imported \(urls.count) file(s)")
                 }
             }
             .onChange(of: selectedPhotoItems) { items in
                 guard !items.isEmpty else { return }
-                Task {
+                isImporting = true
+                Task.detached(priority: .userInitiated) {
                     var imported = 0
-                    for (idx, item) in items.enumerated() {
-                        if let data = try? await item.loadTransferable(type: Data.self) {
-                            let ext = item.supportedContentTypes.first?.preferredFilenameExtension ?? "jpg"
-                            let name = "Media_\(Int(Date().timeIntervalSince1970))_\(idx).\(ext)"
-                            try? FileStorageManager.shared.saveFile(data: data, named: name)
+                    await withTaskGroup(of: Bool.self) { group in
+                        for item in items {
+                            group.addTask {
+                                if let picked = try? await item.loadTransferable(type: PickedMediaFile.self) {
+                                    do {
+                                        try FileStorageManager.shared.moveTempFile(
+                                            from: picked.url,
+                                            named: picked.filename
+                                        )
+                                        return true
+                                    } catch {
+                                        try? FileManager.default.removeItem(at: picked.url)
+                                    }
+                                }
+                                return false
+                            }
+                        }
+                        for await ok in group where ok {
                             imported += 1
                         }
                     }
                     await MainActor.run {
                         selectedPhotoItems = []
-                        appState.refreshFiles()
+                        isImporting = false
+                        appState.notifyFilesChanged()
                         if imported > 0 {
-                            showBanner("Added \(imported) photo/video file(s) to shared folder")
+                            showBanner("Added \(imported) media file(s) — synced with PC")
                         }
                     }
                 }
             }
+        }
+    }
+
+    private func iconName(for category: String) -> String {
+        switch category {
+        case "image": return "photo"
+        case "video": return "video"
+        case "audio": return "music.note"
+        case "pdf": return "doc.richtext"
+        case "archive": return "archivebox"
+        case "code": return "chevron.left.forwardslash.chevron.right"
+        case "doc": return "doc.text"
+        default: return "doc"
         }
     }
 

@@ -8,11 +8,6 @@ struct AirShareApp: App {
         WindowGroup {
             ContentView()
                 .environmentObject(appState)
-                .onAppear {
-                    if !appState.isServerRunning {
-                        appState.startServer()
-                    }
-                }
         }
     }
 }

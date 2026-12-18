@@ -11,10 +11,10 @@ struct DashboardView: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(spacing: 18) {
+                VStack(spacing: 16) {
                     statusCard
                     connectionCard
-                    controlsCard
+                    securityBadges
                     statsCard
                 }
                 .padding()
@@ -48,7 +48,7 @@ struct DashboardView: View {
                     .font(.headline)
                 Text(appState.isServerRunning
                      ? "Open the URL below in your PC browser"
-                     : (appState.serverError ?? "Tap Start Server to begin sharing"))
+                     : (appState.serverError ?? "Tap Start to launch local Wi-Fi server"))
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -67,12 +67,13 @@ struct DashboardView: View {
 
     private var connectionCard: some View {
         VStack(spacing: 14) {
-            Text("PC Browser Address")
+            Text(appState.useCryptoToken ? "PC Browser Address (Crypto Token)" : "PC Browser Address")
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
 
             Text(appState.serverURLString)
-                .font(.system(.title3, design: .monospaced).bold())
+                .font(.system(.callout, design: .monospaced).bold())
+                .multilineTextAlignment(.center)
                 .textSelection(.enabled)
 
             if let qrImage = generateQRCode(from: appState.serverURLString) {
@@ -85,39 +86,44 @@ struct DashboardView: View {
                     .background(Color.white, in: RoundedRectangle(cornerRadius: 12))
             }
 
-            HStack(spacing: 12) {
-                Button {
-                    UIPasteboard.general.string = appState.serverURLString
-                    copied = true
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
-                        copied = false
-                    }
-                } label: {
-                    Label(copied ? "Copied!" : "Copy URL", systemImage: copied ? "checkmark" : "doc.on.doc")
-                        .frame(maxWidth: .infinity)
+            Button {
+                UIPasteboard.general.string = appState.serverURLString
+                copied = true
+                DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
+                    copied = false
                 }
-                .buttonStyle(.bordered)
+            } label: {
+                Label(copied ? "Copied!" : "Copy Link", systemImage: copied ? "checkmark" : "doc.on.doc")
+                    .frame(maxWidth: .infinity)
             }
+            .buttonStyle(.bordered)
         }
         .frame(maxWidth: .infinity)
         .padding()
         .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 16))
     }
 
-    private var controlsCard: some View {
-        VStack(spacing: 12) {
-            Toggle(isOn: $appState.keepScreenAwake) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Keep Screen Awake")
-                        .font(.body.weight(.medium))
-                    Text("Prevents iOS from pausing the Wi-Fi server during transfers")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-            }
+    private var securityBadges: some View {
+        HStack(spacing: 8) {
+            badge(text: "Port \(appState.effectivePort)", icon: "network", active: true)
+            badge(text: appState.requirePassword ? "Password ON" : "No Password",
+                  icon: appState.requirePassword ? "lock.fill" : "lock.open",
+                  active: appState.requirePassword)
+            badge(text: appState.useCryptoToken ? "Token ON" : "No Token",
+                  icon: "key.fill",
+                  active: appState.useCryptoToken)
         }
-        .padding()
-        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 16))
+    }
+
+    private func badge(text: String, icon: String, active: Bool) -> some View {
+        Label(text, systemImage: icon)
+            .font(.caption2.weight(.semibold))
+            .padding(.horizontal, 10)
+            .padding(.vertical, 6)
+            .frame(maxWidth: .infinity)
+            .background(active ? Color.accentColor.opacity(0.15) : Color.secondary.opacity(0.12),
+                        in: RoundedRectangle(cornerRadius: 10))
+            .foregroundStyle(active ? Color.accentColor : .secondary)
     }
 
     private var statsCard: some View {
